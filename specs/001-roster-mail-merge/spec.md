@@ -1,0 +1,589 @@
+# Feature Specification: Scouting Report Mail Merge
+
+**Feature Branch**: `main` (no feature branch — no `before_specify` branch hook configured)
+
+**Created**: 2026-08-24
+
+**Status**: Draft
+
+**Input**: User description: "Full baseline: roster CSV → Excel + DOCX + PDF — one spec covering the
+entire README scope: clean/normalize the Scouting America roster CSV, emit a mail-merge-ready Excel
+workbook, and merge against a Word template to produce DOCX and PDF. Interface: web app."
+
+## Clarifications
+
+### Session 2026-08-24
+
+- Q: How faithful does the PDF output have to be to the Word output, given that all conversion must
+  happen in the browser? → A: Documented subset — PDF supports a defined set of Word formatting
+  features; the app names any unsupported element in the template before producing the PDF, and is
+  best-effort beyond that.
+- Q: Which roster columns must be present for a file to be accepted, and what should happen when one
+  is missing? → A: Minimal required set plus manual mapping fallback — name the missing required
+  column and let the leader point it at an existing column rather than rejecting the file outright.
+- Q: When the leader asks for one document per member, how should the app hand those files over in a
+  browser? → A: Single archive — bundle all per-member files into one compressed folder the leader
+  downloads once.
+- Q: What should a merge placeholder in the leader's Word template actually look like? → A: Both —
+  accept Word merge fields (inserted through Word's Insert Merge Field menu) and typed text tokens
+  interchangeably.
+- Q: Which devices does the app have to work on, given it will sit on a public site anyone can open
+  on a phone? → A: Desktop and tablet fully supported; phones get a clear message directing the
+  leader to a larger screen.
+- Q: When a scout appears on several rows of the Purchase Order report — one row per item they earned
+  — should that produce one card per scout or one card per item? → A: One record per scout — group all
+  of a scout's items into a single card containing a list of what they earned. Templates must support
+  a repeating section.
+- Q: When the leader prints small award cards, should each card get its own page or should the app fit
+  several cards onto one sheet? → A: Both — one record per page for letter-style templates, and
+  template-managed sheets when the template contains a repeated record block.
+- Q: How should the app know which kind of Scouting America report the leader just handed it? → A:
+  Auto-detect from the header row, show what was decided and let the leader override it, and fall
+  back to manual mapping for an unrecognized file.
+- Q: How should new Scouting report types get added to the site over time — by you in code, or by
+  leaders defining them in the app? → A: Built-in only — report types ship with the app and are added
+  by a code change; leaders cannot author or save their own, and unrecognized files fall back to
+  manual mapping for that session.
+- Q: Should the site provide ready-made Word templates for each report type, or does the leader always
+  bring their own? → A: Both — starter templates ship with the app and are presented filtered to the
+  identified report type, and the leader may still supply their own.
+- Q: Should den types like `aol` and `wolves` be mapped to real Cub Scout names, and should that be
+  a setting? → A: Map them, with no setting. Cub Scouting has a fixed set of rank names, and any
+  value the map does not list passes through unchanged — so the escape hatch already exists without
+  a toggle, a preference key, or a second code path. A wrong mapping is a one-line data fix in the
+  report definition.
+- Q: May the app remember anything on the leader's device between visits? → A: Yes, but only interface
+  preferences from a fixed allowlist — never anything derived from a loaded report. Preferences are
+  convenience only, must be presented as such rather than as saved work, and the app must behave
+  correctly when they are absent or wiped.
+- Q: Do leaders ever merge without supplying a Word file of their own? → A: No — a Word template is
+  always uploaded. Built-in templates become **starter templates** the leader downloads, optionally
+  edits in Word, and uploads. Output format (Word or PDF) is then chosen per run, and PDF must work
+  for any uploaded template, not only starters.
+- Amendment (`/speckit-analyze` finding D1): FR-001c previously offered manual mapping *instead of*
+  refusing an unrecognized file, which conflicted with the constitution's requirement that an
+  unrecognized export format produce an actionable error naming the columns. Reworded so the error
+  comes first and mapping is the recovery path, and added FR-001c-i so the app cannot proceed on its
+  own.
+- Q: A scout earned 2 of the same item — should the card say "2 × Bobcat" or list it twice? → A: The
+  item carries a quantity; the starter card shows "N ×" only when N is greater than 1.
+- Q: With no member ID in the export, what identifies a scout? → A: First name, last name, den type,
+  and den number together. Two scouts sharing all four merge into one record and are flagged as a
+  possible duplicate — they cannot be told apart, so splitting them is not implementable.
+- Q: What should happen with the Price, SKU, and Item Type columns? → A: All three are carried on the
+  item so templates can use them, but the v1 starter card shows only the scout's name, den, and award
+  titles. Other starter templates for the same report — a shopping list using SKU and price, for
+  example — are anticipated as later additions.
+
+## User Scenarios & Testing *(mandatory)*
+
+### User Story 1 - Turn a raw Scouting report into a usable data source (Priority: P1)
+
+A unit leader downloads a report from the Scouting America advancements site — most often the
+Advancement Item Purchase Order — and opens the app in a browser. They select the downloaded file.
+The app recognizes which report it is, shows how many members it found, flags anything it could not
+interpret, and lets the leader download a cleaned spreadsheet whose columns are already named and
+formatted for use as a mail-merge data source.
+
+**Why this priority**: This is the whole reason the tool exists. The raw export is unusable as-is —
+inconsistent name casing, one row per item rather than per member, split address parts, mixed phone
+formats, and columns that mail merge cannot address. A leader who gets only this far already has
+everything they need to run a mail merge themselves in Word. It is a complete, shippable product on
+its own.
+
+**Independent Test**: Load a de-identified sample Purchase Order export, download the resulting
+spreadsheet, and confirm that every member from the source appears exactly once with normalized,
+correctly named columns — without any template or merged document being involved.
+
+**Acceptance Scenarios**:
+
+1. **Given** a valid report containing 40 members, **When** the leader selects the file, **Then** the
+   app names which report it recognized and reports 40 members found and 0 unreadable rows.
+2. **Given** a loaded report, **When** the leader downloads the spreadsheet, **Then** the file opens
+   in a spreadsheet program with one header row and one row per member.
+3. **Given** a report where names are stored in mixed casing (`SMITH, jane`), **When** the
+   spreadsheet is produced, **Then** the name columns are consistently formatted and split into
+   separate first-name and last-name columns.
+4. **Given** a report that carries address columns, **When** the spreadsheet is produced, **Then** it
+   also includes a single ready-to-print mailing-address block column. (The Advancement Item Purchase
+   Order carries no address, so this capability is reported as unavailable for that report.)
+5. **Given** a file the app cannot read as delimited data with a header row, **When** the leader
+   selects it, **Then** the app refuses it and explains why.
+6. **Given** a report whose address column has been renamed and is no longer recognized, **When** the
+   leader selects it, **Then** the app names the unrecognized field and offers to map it to one of
+   the file's existing columns instead of refusing the file.
+7. **Given** a missing column the leader chooses not to map, **When** they continue, **Then** the app
+   disables only the outputs and filters that depend on it and says which capability is unavailable
+   and why.
+8. **Given** a report the app does not recognize, **When** the leader selects it, **Then** the app
+   raises an error naming the expected and unplaceable columns, and offers manual mapping as the way
+   forward.
+9. **Given** that error, **When** the leader supplies neither a mapping nor a report type, **Then**
+   the app does not proceed to output on its own.
+10. **Given** a report the app identified as the wrong type, **When** the leader picks a different
+    type, **Then** the app re-reads the file using that type's column mapping.
+
+---
+
+### User Story 2 - Merge the report into a Word document (Priority: P2)
+
+The leader uploads a Word document containing merge placeholders — most often an award card listing
+what a scout earned, but equally a permission slip or a recharter letter. They either download one of
+the app's starter templates for their report type and upload it as-is, or edit it in Word first, or
+bring a template of their own. Placeholders may be Word's own merge fields, typed text tokens, or a
+mix of both. The app shows which placeholders it found and which report columns they map to, warns
+about any placeholder it cannot fill, and produces the merged output in the formats the leader chose.
+
+**Why this priority**: This removes the step where the leader has to open Word, connect a data
+source, and run the merge themselves — the step most likely to go wrong. It depends on Story 1
+having produced a clean record set, so it comes second.
+
+**Independent Test**: Supply a loaded report plus a template containing two placeholders, produce
+the merged document, and confirm every member produced a correctly filled section.
+
+**Acceptance Scenarios**:
+
+1. **Given** a loaded report and a template with placeholders that all match report columns, **When**
+   the leader runs the merge, **Then** a Word document is produced containing one filled copy per
+   member.
+2. **Given** a loaded Purchase Order report, **When** the leader downloads the starter award card
+   template and uploads it unchanged, **Then** cards are produced without the leader editing anything
+   in Word.
+3. **Given** a loaded Purchase Order report, **When** the leader browses starter templates, **Then**
+   only templates suited to that report type are offered.
+4. **Given** a template built with Word's own merge fields, **When** the leader selects it, **Then**
+   the app finds those placeholders and fills them without the leader converting anything.
+5. **Given** a template mixing Word merge fields and typed text tokens, **When** the merge runs,
+   **Then** both kinds are filled in the same output document.
+6. **Given** a card template containing a repeated record block, **When** the merge runs, **Then**
+   several members are laid out on each sheet, following the template's own page layout.
+7. **Given** a letter template with no repeated record block, **When** the merge runs, **Then** each
+   member gets their own page.
+8. **Given** a scout who earned four items, **When** their card is produced, **Then** the card lists
+   all four items without stray empty entries.
+9. **Given** a template containing a placeholder that matches no report column, **When** the leader
+   selects the template, **Then** the app warns and names the unmatched placeholder before merging.
+10. **Given** a member whose value for a placeholder is blank, **When** the merge runs, **Then** that
+    member's copy is still produced with the blank left empty, and the member is listed in a summary
+    of incomplete records.
+11. **Given** a completed merge, **When** the leader inspects the supplied template file, **Then** the
+    original template is unchanged.
+12. **Given** a loaded report, **When** the leader chooses one document per member instead of a single
+    combined document, **Then** the app produces one compressed archive containing a separate file per
+    member, each named from that member's record.
+13. **Given** two members whose records produce the same filename, **When** the archive is built,
+    **Then** both files are present and distinguishable rather than one overwriting the other.
+
+---
+
+### User Story 3 - Get the merged result as PDF (Priority: P3)
+
+The leader chooses PDF output instead of, or in addition to, Word. The app produces a PDF of the same
+merged content. Before producing it, the app names any formatting in the leader's template that the
+PDF cannot reproduce, so the leader can simplify the template or accept the difference knowingly.
+
+**Why this priority**: PDF is what actually gets emailed or printed, but it is a format conversion on
+top of Story 2 rather than new merge capability. The leader can already print to PDF from Word
+without it, so it is valuable but not blocking.
+
+**Independent Test**: Run a merge that succeeded as Word output, request PDF, and confirm the PDF has
+the same number of member sections and reproduces every supported formatting feature.
+
+**Acceptance Scenarios**:
+
+1. **Given** a successful merge from a template using only supported formatting, **When** the leader
+   requests PDF output, **Then** a PDF is produced with the same content and page layout as the Word
+   output.
+2. **Given** a template using a formatting feature outside the supported set, **When** the leader
+   requests PDF output, **Then** the app names that feature and warns that the PDF layout may differ
+   before producing anything.
+3. **Given** a merge producing one document per member, **When** the leader requests PDF, **Then**
+   the archive contains one PDF per member.
+
+---
+
+### User Story 4 - Control which members and which columns are included (Priority: P3)
+
+Before producing output, the leader narrows the report — for example to youth members only, to a
+single den or patrol, or to currently registered members — and chooses which columns appear in the
+output.
+
+**Why this priority**: A report often includes adults, leaders, and inactive members. Without
+filtering, the leader has to delete rows by hand afterward, which reintroduces the error the tool
+exists to prevent. It is a refinement of Stories 1–3 rather than a prerequisite.
+
+**Independent Test**: Load a report containing both youth and adult members, filter to youth only,
+and confirm the produced spreadsheet contains only youth members.
+
+**Acceptance Scenarios**:
+
+1. **Given** a report that distinguishes youth from adult members, **When** the leader filters to
+   youth only, **Then** the member count updates and only youth members appear in every output
+   format. (A report without that column reports the filter as unavailable instead.)
+2. **Given** a report with a den or patrol column, **When** the leader filters to one den, **Then**
+   only that den's members appear in the output.
+3. **Given** a filter that matches no members, **When** the leader tries to produce output, **Then**
+   the app explains that no members match and does not produce an empty file.
+
+---
+
+### User Story 5 - Return visits start where the leader left off (Priority: P3)
+
+A leader who ran the tool last month opens it again. The output format, document granularity, and
+template they used last time are already selected, so they only have to pick their file. The app is
+plain that these are conveniences, not saved work, and offers a way to clear them.
+
+**Why this priority**: It shaves steps off every repeat visit, which is most visits for a leader
+running awards monthly. It is pure convenience, though — nothing about the tool stops working
+without it, so it comes last.
+
+**Independent Test**: Complete a run, close the browser, reopen the app, and confirm the previous
+choices are pre-selected; then clear device storage and confirm the app still completes a full run
+on defaults.
+
+**Acceptance Scenarios**:
+
+1. **Given** a leader who produced PDF cards last visit, **When** they open the app again, **Then**
+   PDF and the card template are already selected.
+2. **Given** stored preferences, **When** the leader looks at them, **Then** the app states they are
+   convenience settings that disappear when browser data is cleared.
+3. **Given** stored preferences, **When** the leader chooses to clear them, **Then** the app returns
+   to defaults immediately.
+4. **Given** a browser that refuses to store anything, **When** the leader uses the app, **Then**
+   every step still works on documented defaults without repeated warnings.
+5. **Given** a completed run, **When** device storage is inspected, **Then** it contains no member
+   names, addresses, item names, counts, or source filenames.
+6. **Given** a stored preference naming a built-in template that no longer exists, **When** the app
+   opens, **Then** it falls back to the default template instead of failing.
+
+---
+
+### Edge Cases
+
+- **File is empty or header-only**: the app reports that no members were found and does not produce
+  an output file.
+- **Required columns missing**: the app names each unrecognized field and offers manual mapping;
+  declining to map disables only the dependent capability rather than the whole run.
+- **Column headers renamed upstream**: a report that no longer matches a known definition is still
+  usable through manual mapping without a code change.
+- **Report type cannot be identified**: the app raises an error naming the expected and unplaceable
+  columns rather than guessing at the closest match, then offers manual mapping as the recovery path.
+- **Two report types share similar headers**: the app states which one it chose and lets the leader
+  switch.
+- **Report type has no built-in template**: the leader is told none is available and is invited to
+  supply their own, rather than being offered a template built for a different report.
+- **Extra or unrecognized columns**: these are preserved and passed through rather than dropped.
+- **Same member appears twice for a non-item reason** (e.g. registered in two dens): the rows still
+  collapse into one record, and the conflicting values are flagged for the leader rather than one
+  being picked silently.
+- **Same member appears on many item rows**: all rows collapse into one record whose item list holds
+  every item; the member gets exactly one card.
+- **Two members share a name**: the app does not merge them into one record on the strength of the
+  name alone, and flags the pair for the leader to confirm.
+- **An item row has no identifiable member**: the row is reported as uninterpretable rather than
+  attached to an arbitrary record.
+- **Last sheet is not full**: leftover record blocks on the final sheet are left empty, not filled
+  with a repeat of the last member.
+- **Template contains both a record block and an item list section**: both repeat correctly — members
+  across the sheet, items within each member's block.
+- **Two members produce the same output filename**: both files appear in the archive under distinct
+  names; neither is silently overwritten.
+- **Fields containing commas, quotes, or accented characters**: values survive intact through every
+  output format.
+- **Member has no mailing address**: the record is still produced, and the member appears in an
+  incomplete-records summary.
+- **Template contains no recognizable placeholders**: the app warns before merging that the output
+  will be identical copies.
+- **Template uses formatting the PDF cannot reproduce**: the app names the feature and warns before
+  producing the PDF rather than silently emitting a differently-laid-out document.
+- **Template placeholder names differ in casing or spacing from column names**: the app still matches
+  them.
+- **Very large report** (several thousand rows): the app either completes or reports progress
+  rather than appearing frozen.
+- **Leader reloads the browser mid-session**: no report data survives the reload, and the app states
+  that files must be re-selected.
+- **Leader opens the app on a phone**: the app explains that the workflow needs a larger screen
+  instead of presenting controls the leader cannot complete.
+- **Browser refuses to store preferences** (private window, storage disabled): the app runs normally
+  on documented defaults and does not warn repeatedly about it.
+- **Stored preferences are wiped between visits**: the app starts from defaults with no error, and the
+  leader loses nothing but the convenience.
+- **Stored preference refers to something that no longer exists** (e.g. a built-in template that was
+  removed): the app falls back to the default rather than failing to start.
+- **Same file selected twice**: the second selection replaces the first rather than appending.
+
+## Requirements *(mandatory)*
+
+### Functional Requirements
+
+**Input and validation**
+
+- **FR-001**: The app MUST accept a Scouting America report file selected by the user from their own
+  device.
+- **FR-001a**: The app MUST identify which known report type a selected file is, by examining its
+  header row, and MUST state which type it identified before any output is produced.
+- **FR-001b**: Users MUST be able to override the identified report type and have the file re-read
+  using the chosen type's column mapping.
+- **FR-001c**: When no known report type matches, the app MUST first raise an error naming the
+  columns it expected and the columns it found that it could not place, and MUST only then offer
+  manual column mapping as the recovery path.
+- **FR-001c-i**: The app MUST NOT proceed past that error on its own. Continuing requires the leader
+  to either supply a mapping or choose a report type.
+- **FR-001d**: The app MUST support the Advancement Item Purchase Order report as its first known
+  report type, and MUST allow further report types to be added without redesigning the record model
+  or the output pipeline.
+- **FR-001e**: Report type definitions MUST ship with the app. The app MUST NOT offer leaders a way to
+  author, name, or save their own report type definitions.
+- **FR-001f**: Any manual column mapping a leader supplies MUST apply to the current session only and
+  MUST NOT be stored on the device.
+- **FR-002**: The app MUST reject a file it cannot read as delimited data with a header row, and MUST
+  explain why it was rejected.
+- **FR-002a**: The app MUST treat a member-name column as the only universally required column. Every
+  other column is required only by the outputs or filters that depend on it (mailing-address block,
+  member-type filter, unit-subgroup filter).
+- **FR-002b**: When a column required by a requested output or filter is not recognized, the app MUST
+  name the missing field and offer to map it to one of the file's existing columns.
+- **FR-002c**: When the leader declines to map a missing column, the app MUST disable only the
+  outputs and filters that depend on it, state which capability is unavailable and why, and continue
+  with the rest of the report.
+- **FR-002d**: The app MUST show which source columns it recognized and the field each was mapped to,
+  before any output is produced.
+- **FR-003**: The app MUST report the number of member records found, the number of rows it could not
+  interpret, and the reason each uninterpretable row was rejected.
+- **FR-004**: The app MUST fail loudly on malformed input rather than silently dropping records, and
+  MUST report partial output as partial.
+
+**Normalization**
+
+- **FR-005**: The app MUST produce one output record per member, combining every source row belonging
+  to that member, and MUST preserve every source row that it did not explicitly reject.
+- **FR-005a**: When a report lists one row per item earned, the app MUST attach those items to the
+  member's record as a repeating list rather than producing a separate record per row.
+- **FR-005b**: The app MUST report both the number of source rows read and the number of members the
+  rows were grouped into, so a leader can confirm the grouping matched their expectation.
+- **FR-005c**: When a report carries no member identifier column, the app MUST derive the grouping key
+  from the identity columns the report type nominates, and MUST flag as a possible duplicate any
+  group whose rows could belong to more than one member.
+- **FR-005d**: The app MUST carry a quantity on each earned item, defaulting to 1 when the report has
+  no quantity column, and MUST NOT collapse or expand items to represent quantity.
+- **FR-005e**: The app MUST carry every item attribute the report provides — including item type,
+  stock-keeping code, and price where present — so a template can use them even when the starter
+  template does not.
+- **FR-006**: The app MUST normalize member names into consistent casing and into separate first-name
+  and last-name values.
+- **FR-006a**: When a report expresses a unit subgroup across several columns, the app MUST compose
+  them into a single display value using the format the report type nominates.
+- **FR-006b**: When a report abbreviates or pluralizes a value drawn from a fixed, well-known set —
+  Cub Scout den ranks, for example — the app MUST display the canonical name the report type
+  nominates, and MUST pass through unchanged any value the report type does not list.
+- **FR-006c**: When a composed value has a blank part, the app MUST omit the surrounding literal
+  text rather than leaving it stranded.
+- **FR-007**: The app MUST normalize phone numbers to a single consistent display format and flag
+  values it cannot interpret as phone numbers.
+- **FR-008**: The app MUST normalize dates to a single consistent display format and flag values it
+  cannot interpret as dates.
+- **FR-009**: When the report carries address columns, the app MUST assemble a single ready-to-print
+  mailing-address block from them.
+- **FR-009a**: When two source rows for the same member disagree on a single-valued field, the app
+  MUST flag the conflict rather than silently choosing one value.
+- **FR-010**: The app MUST preserve columns it does not recognize rather than discarding them.
+- **FR-011**: Given the same input file and the same settings, the app MUST produce identical output
+  on every run.
+
+**Output**
+
+- **FR-012**: The app MUST let the user download a spreadsheet workbook containing the normalized
+  records with a single header row usable as a mail-merge data source.
+- **FR-013**: The app MUST accept a user-supplied Word template and produce a merged Word document
+  from the current member records.
+- **FR-013a**: The app MUST support an *item list section* in the template that renders one entry per
+  item in a member's item list, so a single card can list everything that member earned.
+- **FR-013b**: The app MUST render an item list section correctly for members with one item and for
+  members with many, without leaving stray empty entries.
+- **FR-013c**: The app MUST support a *record block* in the template — a repeated region that holds one
+  member — and MUST fill successive blocks with successive members so several cards fit on one sheet.
+- **FR-013d**: When a template contains no record block, the app MUST place one member per page.
+- **FR-013e**: When the final sheet has more record blocks than remaining members, the app MUST leave
+  the surplus blocks empty rather than repeating the last member or dropping the sheet.
+- **FR-013f**: The app MUST state which layout it detected — one member per page, or a given number of
+  members per sheet — before producing output.
+- **FR-014**: The app MUST treat the uploaded template as read-only and MUST write merged output to a
+  new file.
+- **FR-014a**: The app MUST require a Word template to be uploaded before a merge, for every run.
+- **FR-014b**: The app MUST ship **starter templates**, MUST present them filtered to the identified
+  report type, and MUST let the leader download one to upload as-is or edit in Word first.
+- **FR-014c**: Starter templates MUST stay within the supported PDF formatting set, so the
+  unsupported-formatting warning never fires on an unedited starter.
+- **FR-014d**: Users MUST be able to upload a template of their own instead of a starter.
+- **FR-014e**: The app MUST let the leader choose Word output, PDF output, or both, for any uploaded
+  template.
+- **FR-014f**: When the report type was not identified, the app MUST NOT offer starter templates that
+  depend on that type's fields, and MUST say why.
+- **FR-015**: The app MUST let the user choose between a single combined merged document and one
+  document per member.
+- **FR-015a**: When one document per member is chosen, the app MUST deliver the results as a single
+  compressed archive requiring one download, not as a series of individual downloads.
+- **FR-015b**: The app MUST name each file in the archive from its member's record, and MUST keep
+  filenames unique when two members would otherwise produce the same name.
+- **FR-016**: The app MUST be able to produce the merged result as PDF for any uploaded template,
+  reproducing a documented set of supported Word formatting features exactly.
+- **FR-016a**: The app MUST publish which Word formatting features are supported in PDF output.
+- **FR-016b**: The app MUST detect formatting in the supplied template that falls outside the
+  supported set, name it, and warn that PDF layout may differ, before producing the PDF.
+- **FR-017**: The app MUST list every template placeholder it could not match to a member field
+  before the merge runs.
+- **FR-017a**: The app MUST recognize both Word merge fields and typed text tokens as placeholders,
+  and MUST fill both kinds within the same template.
+- **FR-017b**: The app MUST report how many placeholders of each kind it found, so a leader can tell
+  whether their template was understood as intended.
+- **FR-018**: The app MUST provide a summary of records with missing values for fields used by the
+  template.
+
+**Filtering and selection**
+
+- **FR-019**: Users MUST be able to filter the member records before producing output by any field the
+  loaded report provides, and at minimum by member type (youth vs. adult) and by unit subgroup (den,
+  patrol, or equivalent) whenever the report carries those columns.
+- **FR-020**: Users MUST be able to choose which columns appear in the spreadsheet output.
+- **FR-021**: The app MUST refuse to produce output when the active filter matches no members, and
+  MUST explain why.
+
+**Privacy and data handling**
+
+- **FR-022**: The app MUST process the selected report file entirely on the user's own device and
+  MUST NOT transmit report contents to any remote service.
+- **FR-023**: The app MUST NOT retain report data after the session ends; closing or reloading the app
+  MUST discard all loaded member data.
+- **FR-024**: The app MUST NOT display member field values in error or diagnostic messages; it MUST
+  identify problem records by row position instead.
+- **FR-025**: The app MUST function with network access disabled after it has been loaded.
+
+**Interface and device support**
+
+- **FR-026**: The app MUST support the complete workflow on desktop and tablet screens.
+- **FR-027**: On phone-sized screens the app MUST show a clear message directing the leader to a
+  larger screen, rather than presenting a workflow that cannot be completed.
+
+**Preferences and local storage**
+
+- **FR-028**: The app MAY remember interface preferences on the leader's device, limited to a defined
+  allowlist: chosen output formats, the combined-versus-per-member choice, the last built-in template
+  used, and which columns were included in the spreadsheet.
+- **FR-029**: The app MUST NOT store any value that originated in a loaded report — including names,
+  addresses, item names, member counts, source filenames, and manual column mappings.
+- **FR-030**: The app MUST work correctly when no preferences are stored, falling back to documented
+  defaults, so a cleared browser costs the leader convenience and nothing else.
+- **FR-031**: The app MUST work correctly when the browser refuses to store anything at all, such as
+  in a private window, without errors or degraded output.
+- **FR-032**: The app MUST describe stored preferences as convenience settings that disappear when
+  browser data is cleared, and MUST NOT present them as saved work or a place to keep anything.
+- **FR-033**: Users MUST be able to clear all stored preferences from within the app.
+- **FR-034**: The app MUST NOT offer to store reports, templates, or produced output on the device.
+
+### Key Entities
+
+- **Source Report**: The file the user selects. Has a source filename, a set of columns, and a set of
+  rows. Must be readable as delimited data with a header row; never modified.
+- **Report Type**: A named definition of one Scouting America export — how to recognize it from its
+  header row, which source columns map to which Member Record fields, whether its rows are one per
+  member or one per earned item, and which output templates suit it. Definitions ship with the app;
+  new report types are additions to this set, not changes to the record model, and are not authored
+  by leaders.
+- **Member Record**: One normalized member from the report. Holds identity fields (name, member type),
+  contact fields (mailing address block, phone, email), unit fields (den/patrol, rank/position,
+  registration status), and an ordered list of Earned Items when the source report carries them.
+  Carries flags for values that could not be normalized. This is the single record model every output
+  format is generated from.
+- **Earned Item**: One award, adventure, or purchasable recognition attached to a Member Record — what
+  it is, how many were earned, and when it was earned or approved, together with whatever else the
+  report carries about it (item type, stock-keeping code, price). Several source rows for the same
+  member collapse into several Earned Items on one record; a quantity greater than one stays a single
+  Earned Item.
+- **Merge Template**: A Word document containing placeholders, expressed as Word merge fields, typed
+  text tokens, or a mix. Always uploaded by the leader, whether it began as a downloaded starter
+  template or as their own file. Read-only input. Has a discovered set of placeholder names, each
+  either matched or unmatched to a Member Record field; an optional *item list section* that repeats
+  per Earned Item; and an optional *record block* that repeats per member to place several members on
+  one sheet. A template with no record block yields one member per page.
+- **Starter Template**: A Word document shipped with the app and associated with one or more Report
+  Types. Offered for download, never merged directly — it becomes a Merge Template only once the
+  leader uploads it.
+- **Field Mapping**: The correspondence between source columns / template placeholders / output column
+  names and Member Record fields. Each mapping is either auto-detected or set manually by the leader.
+  Surfaced to the user so mismatches are visible before output is produced.
+- **Output Selection**: The user's active choices — member filter, included columns, output formats,
+  and combined-vs-per-member document granularity.
+- **Interface Preferences**: The small allowlisted set of choices the app may remember on the device
+  between visits — output formats, document granularity, last built-in template, included spreadsheet
+  columns. Contains nothing derived from a loaded report. Absent, stale, or wiped preferences are
+  normal conditions, not errors.
+- **Run Summary**: The per-run report of records found, records rejected and why, unmatched
+  placeholders, and records with missing values.
+
+## Success Criteria *(mandatory)*
+
+### Measurable Outcomes
+
+- **SC-001**: A leader who has never used the tool can go from a freshly downloaded report to a
+  downloaded mail-merge-ready spreadsheet in under 3 minutes without reading documentation.
+- **SC-002**: 100% of members present in a valid report appear exactly once in the output, with
+  no silent drops, across every output format.
+- **SC-003**: A report of 500 members produces every requested output format in under 60 seconds on a
+  typical laptop.
+- **SC-004**: Re-running the same report with the same settings produces byte-identical output 100% of
+  the time.
+- **SC-005**: 100% of rejected rows and unmatched placeholders are reported to the user before any
+  output file is produced.
+- **SC-006**: Zero report field values appear in any error message, diagnostic output, or produced
+  artifact other than the intended merge output.
+- **SC-007**: Zero network requests carrying report content occur during a complete run, verifiable by
+  running the app with network access disabled.
+- **SC-008**: 90% of leaders complete a full merge to PDF on their first attempt without needing to
+  correct their template or re-select their file.
+- **SC-009**: 100% of template formatting features outside the supported PDF set are named to the
+  leader before any PDF is produced.
+- **SC-010**: A Purchase Order report in which every scout appears on multiple item rows produces
+  exactly one card per scout, listing 100% of that scout's items.
+- **SC-011**: Adding support for a further report type requires no change to the record model, the
+  output formats, or existing report types.
+- **SC-012**: A leader can go from a downloaded Purchase Order report to printed award cards without
+  opening Word at any point.
+- **SC-013**: The complete workflow succeeds with device storage emptied or blocked, differing from a
+  returning leader's experience only in which options start pre-selected.
+- **SC-014**: Zero values originating in a loaded report can be found in device storage after a
+  complete run, verifiable by inspecting what the app stored.
+
+## Assumptions
+
+- **Interface**: The app runs in a standard modern browser on desktop and tablet screens. "Web app"
+  here means the user opens it in a browser; it does not mean report data is sent to a server. All
+  processing happens on the user's own device, as required by the project constitution's local-first
+  principle.
+- **Hosting**: The app is published as static files under a subfolder of an existing public site
+  (<https://www.richardawilson.com/>) served by GitHub Pages. There is no backend, no server-side
+  processing, and no database available to this feature — a constraint that reinforces rather than
+  merely permits the local-first requirements above. The app must work correctly when served from a
+  subpath rather than a domain root.
+- **Input source**: Input files are CSV reports downloaded from
+  <https://advancements.scouting.org/>. The Advancement Item Purchase Order is the first supported
+  report type. Others named as likely future additions — Pack Recognition Report, Safeguarding Youth
+  Training Aging Report, Trained Leader Status — are expected to be added as new Report Type
+  definitions rather than as new features, and are not implemented by this feature.
+- **Template convention**: Placeholder names in the user's Word template correspond to output column
+  names, whether written as Word merge fields or as typed text tokens. Matching ignores differences
+  in casing, spaces, and underscores.
+- **One record per member**: Rows are grouped by member, so a scout listed on several item rows
+  yields one record carrying several Earned Items. Household and sibling consolidation — producing a
+  single card or letter for a family with multiple scouts — remains out of scope.
+- **No accounts, and preferences only**: There is no sign-in and no stored history. The app may
+  remember a short allowlist of interface preferences on the device to make return visits smoother,
+  but it is not storage: nothing from a loaded report is kept, and everything still works when the
+  preferences are absent. Report type definitions are part of the shipped app rather than stored user
+  data, and manual column mappings last only for the current session.
+- **A Word template is always uploaded**: The app ships starter templates for the report types it
+  knows, but they are downloaded and uploaded rather than merged in place. Designing a custom
+  template remains the leader's responsibility.
+- **Single report at a time**: Merging or comparing multiple report files in one session is out of
+  scope.
+- **Sample data**: All development and testing fixtures are de-identified sample exports under
+  `samples/`; no real report is used at any point.

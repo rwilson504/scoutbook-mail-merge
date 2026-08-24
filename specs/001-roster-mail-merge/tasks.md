@@ -1,0 +1,313 @@
+# Tasks: Scouting Report Mail Merge
+
+**Input**: Design documents from `/specs/001-roster-mail-merge/`
+
+**Prerequisites**: [plan.md](./plan.md), [spec.md](./spec.md), [research.md](./research.md),
+[data-model.md](./data-model.md), [contracts/](./contracts/), [quickstart.md](./quickstart.md)
+
+**Tests**: Test tasks are included and are **not optional here**. Constitution Principle III requires
+every normalization rule to have a fixture-backed test, and Principles I and V require the privacy and
+offline properties to be verified mechanically rather than asserted.
+
+**Organization**: Tasks are grouped by user story so each can be implemented and tested independently.
+
+**Note on numbering**: T108–T112 were added after `/speckit-analyze` and after the real Purchase Order
+columns were confirmed. They sit at the correct point in their phase but out of numeric sequence,
+because renumbering 107 tasks would invalidate every cross-reference in this file. Execute by position,
+not by ID order.
+
+## Format: `[ID] [P?] [Story] Description`
+
+- **[P]**: Can run in parallel (different files, no dependencies)
+- **[Story]**: Which user story this task belongs to (US1–US5)
+- Exact file paths are included in every task
+
+## Path Conventions
+
+Single static project at repository root: `src/core/`, `src/adapters/`, `src/ui/`, `src/templates/`,
+`src/fonts/`, `tests/`, `samples/`. See *Project Structure* in [plan.md](./plan.md).
+
+---
+
+## Phase 1: Setup (Shared Infrastructure)
+
+**Purpose**: Project initialization, tooling, and fixtures
+
+- [X] T001 Scaffold Vite 6 + React 19 + TypeScript project at repository root, setting `base: '/scoutbook-mail-merge/'` in vite.config.ts
+- [X] T002 Pin exact versions for papaparse, write-excel-file, easy-template-x, pdf-lib, @pdf-lib/fontkit, and fflate in package.json, and commit package-lock.json
+- [X] T003 [P] Configure ESLint and Prettier in eslint.config.js and .prettierrc
+- [X] T004 [P] Add an import-boundary lint rule in eslint.config.js forbidding src/core/** from importing src/adapters/**, src/ui/**, or any third-party document library
+- [X] T005 [P] Configure Vitest in vitest.config.ts to run tests/unit and tests/fixtures
+- [ ] T006 [P] Configure Playwright in playwright.config.ts to serve the production base path
+- [X] T007 [P] Add public/.nojekyll and confirm .gitignore excludes generated .xlsx, .docx, .pdf, and .zip output
+- [X] T008 [P] Add GitHub Pages build-and-deploy workflow in .github/workflows/deploy.yml
+- [ ] T009 [P] Create de-identified fixture samples/purchase-order.sample.csv with the real column set (First Name, Last Name, Den Type, Den Number, Quantity, SKU, Item Type, Price, Item Name, Date Earned), covering multi-item scouts, a quantity greater than 1, two scouts sharing a name in one den, and messy casing and date formats
+- [ ] T010 [P] Create de-identified edge fixtures in samples/ for header-only, unreadable, renamed-address-column, colliding-names, and unrecognized-report cases
+- [X] T108 [P] Add .github/pull_request_template.md requiring the feature spec reference and a confirmation that no real roster data is in the diff (constitution "Development Workflow")
+
+---
+
+## Phase 2: Foundational (Blocking Prerequisites)
+
+**Purpose**: The canonical model and the pure pipeline every user story reads from
+
+**⚠️ CRITICAL**: No user story work can begin until this phase is complete
+
+- [X] T011 [P] Define FieldId, Capability, and RecordFlag types in src/core/model/fields.ts
+- [X] T012 [P] Define MemberRecord, EarnedItem, and AddressBlock in src/core/model/member-record.ts
+- [X] T013 [P] Define SourceReport and RawRow in src/core/model/source-report.ts
+- [X] T014 [P] Define RunSummary, ReportIdentification, and FieldMapping in src/core/model/run-summary.ts
+- [X] T015 Implement the CSV adapter with header extraction, BOM handling, quoted-field support, and worker parsing in src/adapters/csv/parse-csv.ts
+- [X] T016 Implement delimited-data validation and duplicate-header suffixing in src/core/reports/validate-source.ts
+- [X] T017 [P] Define the ReportTypeDefinition type including the `derived` field composition per contracts/report-type-definition.md in src/core/reports/report-type.ts
+- [X] T018 [P] Add the advancement-item-purchase-order definition with its derived memberKey and composed den subgroup in src/core/reports/definitions/purchase-order.ts
+- [X] T019 Implement report identification with signature scoring, ambiguity, and an unknown-report error naming expected and unplaceable columns, in src/core/reports/identify.ts
+- [X] T020 Add the build-time definition validation test from contracts/report-type-definition.md in tests/unit/report-definitions.test.ts
+- [X] T021 Implement field mapping resolution, manual override, and capability gating in src/core/mapping/resolve-mapping.ts
+- [X] T022 [P] Implement name casing normalization and first/last splitting in src/core/normalize/names.ts
+- [X] T023 [P] Implement phone normalization with unparseable flagging in src/core/normalize/phones.ts
+- [X] T024 [P] Implement date normalization with unparseable flagging in src/core/normalize/dates.ts
+- [X] T025 [P] Implement mailing-address block assembly in src/core/normalize/address.ts
+- [X] T026 Implement member grouping with stable sort, item accumulation, field-conflict flags, and possible-duplicate flags in src/core/group/group-members.ts
+- [X] T111 Implement derived field composition for member key and subgroup, including the format substitution, in src/core/mapping/derive-fields.ts (FR-005c, FR-006a)
+- [X] T112 [P] Carry quantity, item type, SKU, and price onto EarnedItem, defaulting quantity to 1, in src/core/group/group-members.ts and src/core/model/member-record.ts (FR-005d, FR-005e)
+- [X] T027 Implement RunSummary assembly with row counts, rejection reasons, and disabled capabilities in src/core/summary/build-summary.ts
+- [X] T028 [P] Add fixture tests for every normalization rule in tests/unit/normalize.test.ts
+- [X] T029 [P] Add fixture tests for identification, ambiguity, and unknown reports in tests/unit/identify.test.ts
+- [X] T030 [P] Add fixture tests for grouping, conflicts, duplicates, and unresolvable rows in tests/unit/group.test.ts
+- [X] T031 [P] Add fixture tests for mapping resolution and capability gating in tests/unit/mapping.test.ts
+- [ ] T032 Build the wizard shell with step state and no story-specific screens in src/ui/App.tsx and src/ui/wizard/
+- [X] T033 Implement the redaction-safe message helper that formats findings by row position and never by field value in src/ui/messages.ts
+- [X] T034 Add the determinism test harness that runs a fixture twice and compares bytes in tests/fixtures/determinism.test.ts
+- [X] T035 Implement the fixed-epoch normalization helper for ZIP-container outputs in src/adapters/archive/deterministic.ts
+- [X] T109 Populate MemberRecord.passthrough with every source column the mapping did not claim, and assert round-trip preservation, in src/core/group/group-members.ts and tests/unit/group.test.ts (FR-010)
+
+**Checkpoint**: Canonical model and pure pipeline complete — user story work can begin
+
+---
+
+## Phase 3: User Story 1 — Report to usable data source (Priority: P1) 🎯 MVP
+
+**Goal**: Load a Scouting report, see what was recognized and grouped, and download a mail-merge-ready
+spreadsheet.
+
+**Independent Test**: Load samples/purchase-order.sample.csv, download the workbook, and confirm every
+member appears exactly once with normalized, correctly named columns — no template involved.
+
+- [X] T036 [P] [US1] Implement the workbook writer with header row, column widths, and text-format cells in src/adapters/workbook/write-workbook.ts
+- [X] T037 [US1] Apply the fixed-epoch helper to workbook output and verify write-excel-file emits no live timestamps, in src/adapters/workbook/write-workbook.ts
+- [X] T038 [P] [US1] Implement default output column selection in src/core/filter/columns.ts
+- [X] T039 [US1] Build the file-select and identification screen in src/ui/steps/LoadReport.tsx
+- [X] T040 [US1] Add the report-type override control that re-reads the file with the chosen mapping in src/ui/steps/LoadReport.tsx
+- [ ] T041 [US1] Build the mapping review screen that presents the unrecognized-report error before offering manual mapping, and blocks progress until a mapping or type is chosen, in src/ui/steps/ReviewMapping.tsx
+- [X] T042 [US1] Build the run summary screen showing counts, rejections, and disabled capabilities before output in src/ui/steps/RunSummary.tsx
+- [X] T043 [US1] Implement the workbook download action in src/ui/steps/Output.tsx
+- [X] T044 [P] [US1] Add the end-to-end core-to-workbook fixture test in tests/fixtures/workbook.test.ts
+- [X] T045 [P] [US1] Extend the determinism harness to assert byte-identical .xlsx across runs in tests/fixtures/determinism.test.ts
+- [X] T046 [P] [US1] Add degraded-input tests for header-only, unreadable, unknown-report (error names columns and blocks auto-progress), and declined-mapping cases in tests/fixtures/degraded-inputs.test.ts
+- [X] T047 [P] [US1] Add a redaction test asserting no field value appears in any message in tests/unit/messages.test.ts
+
+**Checkpoint**: User Story 1 is fully functional and shippable on its own
+
+---
+
+## Phase 4: User Story 2 — Merge into a Word document (Priority: P2)
+
+**Goal**: Upload a Word template — a downloaded starter or the leader's own — and produce merged Word
+output, combined or one document per member.
+
+**Independent Test**: With a report loaded, upload a template containing two placeholders and confirm
+every member produced a correctly filled section, and the uploaded file is unchanged.
+
+- [ ] T048 [P] [US2] Implement simple merge-field (w:fldSimple) rewriting to text tokens in src/core/ooxml/merge-fields.ts
+- [ ] T049 [US2] Add complex merge-field (w:fldChar / w:instrText) rewriting and switch stripping in src/core/ooxml/merge-fields.ts
+- [ ] T050 [P] [US2] Create fixture templates for merge-field-only, token-only, and mixed placeholders in samples/templates/
+- [ ] T051 [P] [US2] Add merge-field normalization tests covering both field forms in tests/unit/merge-fields.test.ts
+- [ ] T052 [US2] Implement the easy-template-x merge adapter in src/adapters/docx/merge-docx.ts
+- [ ] T053 [US2] Implement placeholder inspection via parseTags, reporting per-kind counts, in src/adapters/docx/inspect-template.ts
+- [ ] T054 [US2] Implement placeholder-to-field matching ignoring case, spaces, and underscores in src/core/ooxml/match-placeholders.ts
+- [ ] T055 [US2] Implement template layout detection for record block, item list section, and block capacity in src/core/ooxml/detect-layout.ts
+- [ ] T056 [US2] Bind the item list section to MemberRecord.items with no stray empty entries in src/adapters/docx/merge-docx.ts
+- [ ] T057 [US2] Bind the record block across members and leave surplus final-sheet blocks empty in src/adapters/docx/merge-docx.ts
+- [ ] T058 [P] [US2] Implement the fflate archive writer using the fixed-epoch helper in src/adapters/archive/zip.ts
+- [ ] T059 [US2] Implement per-member filename derivation with deterministic collision suffixes in src/core/summary/filenames.ts
+- [ ] T060 [P] [US2] Author the Purchase Order award card starter template showing scout name, den, and award titles with "N ×" only when quantity exceeds 1, in src/templates/purchase-order-award-card.docx
+- [ ] T061 [US2] Implement the starter template registry filtered by identified report type in src/templates/index.ts
+- [ ] T062 [US2] Build the template step with starter download and template upload in src/ui/steps/ChooseTemplate.tsx
+- [ ] T063 [US2] Surface unmatched placeholders, placeholder counts, and detected layout in the run summary before merging, in src/ui/steps/RunSummary.tsx
+- [ ] T064 [P] [US2] Add merge fixture tests for both placeholder kinds, mixed templates, and template immutability in tests/fixtures/merge.test.ts
+- [ ] T065 [P] [US2] Add archive tests for one-file-per-member and filename collisions in tests/fixtures/archive.test.ts
+- [ ] T066 [P] [US2] Extend the determinism harness to assert byte-identical .docx and .zip in tests/fixtures/determinism.test.ts
+- [ ] T110 [US2] Build RunSummary.incompleteRecords from placeholders whose backing field is blank, and surface it before merging, in src/core/summary/build-summary.ts and src/ui/steps/RunSummary.tsx (FR-018)
+
+**Checkpoint**: Word output works for starter and user-supplied templates
+
+---
+
+## Phase 5: User Story 3 — Merged result as PDF (Priority: P3)
+
+**Goal**: Produce a downloadable PDF from any uploaded template, covering the documented formatting
+subset and naming anything outside it.
+
+**Independent Test**: Run a merge that succeeded as Word output, request PDF, and confirm the PDF has
+the same member sections and reproduces every supported formatting feature.
+
+**Dependency note**: This story consumes the merged document produced in User Story 2, so it is not
+independently startable. It remains independently *testable* against a pre-merged fixture.
+
+- [ ] T067 [P] [US3] Add self-hosted Carlito and Liberation Sans/Serif/Mono TTFs with licence notices in src/fonts/
+- [ ] T068 [P] [US3] Implement Word-family to embedded-font mapping with fallback warnings in src/core/ooxml/font-map.ts
+- [ ] T069 [US3] Parse sections, page size, orientation, and margins into the layout model in src/core/ooxml/layout/sections.ts
+- [ ] T070 [US3] Parse paragraphs and runs including bold, italic, underline, size, colour, and alignment in src/core/ooxml/layout/paragraphs.ts
+- [ ] T071 [US3] Parse tables including grid, cell borders, and shading in src/core/ooxml/layout/tables.ts
+- [ ] T072 [US3] Parse bulleted and numbered lists in src/core/ooxml/layout/lists.ts
+- [ ] T073 [US3] Parse explicit page breaks and collect unsupported constructs as warnings in src/core/ooxml/layout/index.ts
+- [ ] T074 [US3] Implement line breaking and pagination against an injected text-measurement function in src/core/ooxml/layout/measure.ts
+- [ ] T075 [US3] Implement the pdf-lib drawing pass with fontkit registration, supplying the measurement function to core, in src/adapters/pdf/render-pdf.ts
+- [ ] T076 [US3] Pin PDF creation date, modification date, and document identifier for byte-identical output in src/adapters/pdf/render-pdf.ts
+- [ ] T077 [US3] Add PDF as a selectable output format and write per-member PDFs into the archive in src/ui/steps/Output.tsx
+- [ ] T078 [US3] Report unsupported formatting and font fallbacks before producing the PDF in src/ui/steps/RunSummary.tsx
+- [ ] T079 [P] [US3] Create fixture templates covering each supported block type plus header, footer, and floating-image cases in samples/templates/
+- [ ] T080 [P] [US3] Add PDF fixture tests for layout fidelity, unsupported-feature warnings, and byte-identical output in tests/fixtures/pdf.test.ts
+
+**Checkpoint**: All three output formats work from a single uploaded template
+
+---
+
+## Phase 6: User Story 4 — Control members and columns (Priority: P3)
+
+**Goal**: Narrow the report before producing output, and choose which columns appear.
+
+**Independent Test**: Load a report containing youth and adult members, filter to youth only, and
+confirm the produced spreadsheet contains only youth members.
+
+- [ ] T081 [P] [US4] Implement member type and unit subgroup filters in src/core/filter/filter-members.ts
+- [ ] T082 [US4] Refuse output with an explanation when the active filter matches no members, in src/core/filter/filter-members.ts
+- [ ] T083 [US4] Extend output column selection to user-chosen columns in src/core/filter/columns.ts
+- [ ] T084 [US4] Build the filter and column selection screen in src/ui/steps/FilterMembers.tsx
+- [ ] T085 [US4] Disable filters whose backing column is unmapped, with an explanation, in src/ui/steps/FilterMembers.tsx
+- [ ] T086 [US4] Apply the active filter consistently across workbook, Word, and PDF output in src/ui/steps/Output.tsx
+- [ ] T087 [P] [US4] Add filter tests including the empty-result case in tests/unit/filter.test.ts
+
+**Checkpoint**: Filtering works identically across every output format
+
+---
+
+## Phase 7: User Story 5 — Return visits start where the leader left off (Priority: P3)
+
+**Goal**: Remember an allowlisted set of interface preferences, without ever storing report-derived
+data and without depending on storage being available.
+
+**Independent Test**: Complete a run, reopen the app, and confirm previous choices are pre-selected;
+then clear device storage and confirm a full run still completes on defaults.
+
+- [ ] T088 [P] [US5] Define the StoredPreferences schema and validator per contracts/preferences-storage.md in src/adapters/preferences/schema.ts
+- [ ] T089 [US5] Implement storage availability detection by trial write, with try/catch on every read and write, in src/adapters/preferences/storage.ts
+- [ ] T090 [US5] Hydrate output selection from preferences, discarding the whole object on any validation failure, in src/ui/wizard/
+- [ ] T091 [US5] Fall back to the default template when a stored starter id no longer resolves, in src/templates/index.ts
+- [ ] T092 [US5] Add the clear-preferences control and convenience-only wording in src/ui/steps/Preferences.tsx
+- [ ] T093 [P] [US5] Add preferences unit tests for schema rejection, stale ids, and throwing storage in tests/unit/preferences.test.ts
+- [ ] T094 [P] [US5] Add the Playwright storage allowlist and fixture-value scan test in tests/e2e/privacy.spec.ts
+- [ ] T095 [P] [US5] Add the Playwright storage-blocked full-run test in tests/e2e/storage-blocked.spec.ts
+
+**Checkpoint**: All five user stories independently functional
+
+---
+
+## Phase 8: Polish & Cross-Cutting Concerns
+
+- [ ] T096 [P] Add the Playwright offline run with an outbound-request interceptor that fails on any request, in tests/e2e/offline.spec.ts
+- [ ] T097 Implement the phone-width guidance screen in src/ui/DeviceGuard.tsx
+- [ ] T098 [P] Add desktop, tablet, and phone viewport tests in tests/e2e/viewport.spec.ts
+- [ ] T099 Add progress reporting for reports of several thousand rows in src/ui/steps/LoadReport.tsx
+- [ ] T100 [P] Verify every asset is base-relative and self-hosted, with zero external references in the build output
+- [ ] T101 [P] Add a Content-Security-Policy meta tag disallowing external connections in index.html
+- [ ] T102 [P] Update README.md with the workflow, supported reports, and template authoring pointers
+- [ ] T103 Review bundle size and lazy-load the docx and pdf adapters in src/ui/steps/Output.tsx
+- [ ] T104 [P] Run an accessibility pass over the wizard in src/ui/
+- [ ] T105 Run the scale check of 500 members across all formats under 60 seconds
+- [ ] T106 Verify the production build at the deployed base path per quickstart.md Scenario 11
+- [ ] T107 Run all quickstart.md scenarios 1 through 11 and record results
+
+---
+
+## Dependencies & Execution Order
+
+### Phase Dependencies
+
+- **Setup (Phase 1)**: No dependencies
+- **Foundational (Phase 2)**: Depends on Setup — BLOCKS all user stories
+- **User Stories (Phases 3–7)**: All depend on Foundational
+- **Polish (Phase 8)**: Depends on the stories being delivered
+
+### User Story Dependencies
+
+- **US1 (P1)**: Depends only on Foundational. Fully independent.
+- **US2 (P2)**: Depends only on Foundational. Independent of US1.
+- **US3 (P3)**: **Depends on US2** — it renders the merged document US2 produces. Testable
+  independently against a pre-merged fixture, but not startable before US2.
+- **US4 (P3)**: Depends only on Foundational. Touches US1/US2/US3 output at T086.
+- **US5 (P3)**: Depends only on Foundational. Touches the wizard at T090.
+
+### Within Each User Story
+
+- Fixture tests and implementation for the same rule land together; a bug fix adds its failing test
+  first (constitution Principle III)
+- Core (pure) before adapters, adapters before UI
+- Output writers before the determinism assertions that cover them
+
+### Parallel Opportunities
+
+- Setup: T003–T010 all parallel
+- Foundational: model types T011–T014 parallel; normalization T022–T025 parallel; tests T028–T031
+  parallel
+- Once Foundational completes, **US1, US2, US4, and US5 can all start in parallel**. US3 waits on US2.
+- Within US3, font work (T067–T068) parallels the layout parsers (T069–T073)
+
+---
+
+## Parallel Example: Foundational Phase
+
+```bash
+# Model types together:
+Task: "Define FieldId, Capability, and RecordFlag types in src/core/model/fields.ts"
+Task: "Define MemberRecord, EarnedItem, and AddressBlock in src/core/model/member-record.ts"
+Task: "Define SourceReport and RawRow in src/core/model/source-report.ts"
+Task: "Define RunSummary, ReportIdentification, and FieldMapping in src/core/model/run-summary.ts"
+
+# Normalization rules together:
+Task: "Implement name casing normalization and first/last splitting in src/core/normalize/names.ts"
+Task: "Implement phone normalization with unparseable flagging in src/core/normalize/phones.ts"
+Task: "Implement date normalization with unparseable flagging in src/core/normalize/dates.ts"
+Task: "Implement mailing-address block assembly in src/core/normalize/address.ts"
+```
+
+---
+
+## Implementation Strategy
+
+### MVP First (User Story 1 only)
+
+1. Phase 1: Setup
+2. Phase 2: Foundational — the long pole, and it blocks everything
+3. Phase 3: User Story 1
+4. **STOP and VALIDATE** against quickstart.md Scenarios 1, 2, 6, and 7
+5. Deploy — a leader can already run their own mail merge in Word from the workbook
+
+### Incremental Delivery
+
+1. Setup + Foundational → pipeline ready
+2. US1 → spreadsheet output → **deploy MVP**
+3. US2 → Word merge and per-member archives → deploy
+4. US3 → PDF output → deploy
+5. US4 → filtering → deploy
+6. US5 → preferences → deploy
+
+### Where the risk actually sits
+
+- **T069–T076 (the PDF subset renderer)** is the largest and least predictable block in the feature.
+  Nothing else depends on it, so it can slip without blocking delivery of US1, US2, or US4.
+- **T048–T049 (merge-field normalization)** is the second. Build and test it against fixtures before
+  the UI depends on it — a wrong assumption here surfaces as templates that merge to blank.
+- **T035, T037, T066, T076 (determinism)** will fail at library defaults. Treat a determinism failure
+  as a real defect, not a flaky test.

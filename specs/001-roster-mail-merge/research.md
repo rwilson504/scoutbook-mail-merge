@@ -1,0 +1,307 @@
+# Phase 0 Research: Scouting Report Mail Merge
+
+**Date**: 2026-08-24
+**Feature**: [spec.md](./spec.md)
+
+All findings are constrained by two hard limits stated by the project owner and echoed in the
+constitution: the site is **static** (GitHub Pages, no backend) and **no third-party service
+providers** may be involved at runtime. Every decision below was filtered through those first.
+
+---
+
+## R1. Hosting and base path
+
+**Decision**: Static Vite build deployed to GitHub Pages as a **project site**, served from a
+subpath of the existing custom domain (`https://www.richardawilson.com/scoutbook-mail-merge/`).
+Vite `base` is set to `/scoutbook-mail-merge/`. A `.nojekyll` file is committed to the published
+output so paths beginning with an underscore are served. Deployment runs from a GitHub Actions
+workflow in this repository.
+
+**Rationale**: A project-repo Pages site inherits the user site's custom domain and is served under
+`/<repo-name>/`, which is exactly the "subfolder of my existing site" the owner described, without
+coupling this repo to the existing site's repo. GitHub Actions is GitHub — it introduces no new
+service provider.
+
+**Consequences**: Every asset reference must be base-relative. Hard-coded absolute paths like
+`/templates/card.docx` will 404 in production while working in dev, which is the classic
+subpath-deployment failure. All asset URLs go through Vite's `import` or `import.meta.env.BASE_URL`.
+
+**Alternatives considered**:
+- *Publishing into the existing site's repo* — couples two projects' release cycles and puts this
+  tool's build output in someone else's tree. Rejected.
+- *Root-domain deployment* — would require taking over the apex domain. Rejected.
+
+---
+
+## R2. Runtime stack
+
+**Decision**: TypeScript 5.x, React 19, Vite 6. No router — the app is a single-page wizard.
+
+**Rationale**: The UI is genuinely stateful (report identification → column mapping → filters →
+template choice → output selection → run summary), which is more than vanilla DOM work justifies.
+React is the owner's working idiom via Power Apps code apps, so maintenance cost is lowest there.
+No router avoids the SPA-fallback problem GitHub Pages has with deep links.
+
+**Alternatives considered**: Svelte (smaller output, less familiar); vanilla TS (state handling
+would be hand-rolled and error-prone across six wizard steps).
+
+---
+
+## R3. CSV parsing
+
+**Decision**: **PapaParse** (MIT).
+
+**Rationale**: Correctly handles quoted fields containing commas and newlines, and BOM-prefixed
+UTF-8 — both present in real Scouting exports. Supports header-row extraction and streaming for
+large files. Runs in a Web Worker, which keeps the UI responsive for the several-thousand-row edge
+case without us writing worker plumbing.
+
+**Alternatives considered**: Hand-rolled split-on-comma (fails on quoted commas — a guaranteed
+data-corruption bug given member names like `Smith, Jr.`); `csv-parse` (Node-oriented).
+
+---
+
+## R4. Spreadsheet output
+
+**Decision**: **write-excel-file** (MIT), browser entry point, `toBlob()`.
+
+**Rationale**: MIT, installs from the public npm registry, ships a browser build, and covers
+everything FR-012 needs — a header row, per-column widths, explicit cell types, and `@` text format
+to stop Excel reinterpreting member IDs as numbers. It compresses with `fflate`, which we also want
+for the archive (R7), so the two share a dependency.
+
+**Rejected — SheetJS (`xlsx`)**: Verified at <https://docs.sheetjs.com/docs/getting-started/installation/frameworks/>
+that the public npm registry copy is stale (0.20.3 is current; the registry serves 0.18.5) and the
+authoritative distribution is SheetJS's own CDN tarball, which they recommend vendoring. Depending
+on a third party's CDN for installs cuts against the owner's no-other-providers constraint and adds
+supply-chain surface. Rejected on that basis, not on capability.
+
+**Alternatives considered**: ExcelJS (MIT, on npm, but a much larger bundle than this feature needs
+and less actively maintained). **Risk to record**: `write-excel-file` is a small-maintainer package;
+if it stalls, ExcelJS is the drop-in fallback, and the writer is isolated behind one adapter module
+(R11) precisely so that swap stays cheap.
+
+---
+
+## R5. DOCX merge for user-supplied templates
+
+**Decision**: **easy-template-x** (MIT).
+
+**Rationale**: It satisfies the two hardest template requirements directly:
+- **FR-013a (item list section)** and **FR-013c (record block)** — its loop plugin repeats table
+  rows, table columns, list items, paragraphs, or arbitrary content, selectable per loop via the
+  `loopOver` option (`row` | `column` | `paragraph` | `content`). A label-sheet card template is a
+  table, so a record block is a `row`- or `column`-scoped loop; the item list inside a card is a
+  nested `paragraph`/`content` loop. Nested loops and nested conditions are supported.
+- **FR-017 / FR-017b (report placeholders before merging)** — `handler.parseTags(templateFile)`
+  returns the template's tags without rendering, so unmatched placeholders and per-kind counts can
+  be reported *before* any output is produced, as the spec requires.
+
+It runs in the browser against a `Blob` or `ArrayBuffer` from a file input, is MIT throughout with
+no paid tiers, and its stated design goal is templates authored by non-technical users — the same
+audience as this tool.
+
+**Rejected — docxtemplater**: Its open-source core would cover loops, but the FAQ documents that
+client-side use of any **paid module** is licensed per end user (0.005 Instance each, 1000 users per
+PRO licence at 1250€/yr). Even though the core alone is free, building the card feature on a library
+whose next needed capability sits behind a per-user commercial licence is the wrong foundation for a
+free tool on a personal site.
+
+**Alternatives considered**: Hand-rolled OOXML manipulation — the docxtemplater author's own warning
+that a robust first version took four years, largely because a single `{tag}` is routinely split
+across multiple `<w:t>` runs, is a credible argument against. Rejected.
+
+---
+
+## R6. Word merge fields (`MERGEFIELD`) support
+
+**Decision**: A **pre-compilation normalization pass** that rewrites Word merge fields into
+easy-template-x text tags before templating, implemented as a `beforeCompilation` extension.
+
+**Rationale**: FR-017a requires accepting Word's own merge fields *and* typed text tokens in the
+same template, but no browser templating library reads `MERGEFIELD` natively — they all operate on
+text runs. Word stores merge fields two ways in `word/document.xml`:
+- **Simple fields**: `<w:fldSimple w:instr=" MERGEFIELD FirstName \* MERGEFORMAT ">`
+- **Complex fields**: a `w:fldChar` begin/separate/end run sequence with the instruction in
+  `<w:instrText>`
+
+The pass finds both forms, extracts the field name from the instruction (discarding switches such as
+`\* MERGEFORMAT`), and replaces the field with a plain text run containing `{FieldName}`. After that
+one transformation, both placeholder styles are the same thing and the rest of the pipeline is
+unaware of the difference.
+
+**Consequences**: This is bounded, testable, self-contained XML work with de-identified fixture
+templates — one containing simple fields, one complex, one mixed with typed tokens. It is the single
+riskiest custom component in the feature and should be built and tested before the UI depends on it.
+
+---
+
+## R7. Per-member archive
+
+**Decision**: **fflate** (MIT), `zipSync`/`zip` with **fixed timestamps**.
+
+**Rationale**: FR-015a requires one download containing per-member files. fflate is small, fast, and
+already an indirect dependency via `write-excel-file`.
+
+**Critical detail for FR-011 and SC-004**: DOCX, XLSX, and ZIP are all ZIP containers, and ZIP entry
+headers embed modification timestamps. Left at defaults, every run stamps "now" and **no two runs are
+ever byte-identical**, silently failing the determinism requirement while looking correct. Every
+archive and document writer in this project must set a fixed epoch (`mtime: 0`) on every entry.
+Filename de-duplication for FR-015b must likewise be deterministic — a stable ordinal suffix
+(`smith-jane-2.docx`), never a random or time-based token.
+
+---
+
+## R8. PDF output
+
+**Decision**: Render the merged DOCX to PDF with a **subset renderer** built on **pdf-lib** (MIT) plus
+**@pdf-lib/fontkit**. Works for every uploaded template, starter or not.
+
+**Context**: Every run uploads a Word template and then chooses Word output, PDF output, or both. So
+PDF cannot be limited to templates we author — it has to work on whatever the leader uploads.
+
+**How**: easy-template-x has already produced a merged `.docx`, and we still hold its OOXML. Rather
+than converting a foreign document, we walk that XML into a small layout model and draw it:
+
+1. **Parse** `word/document.xml` into sections (page size, orientation, margins), paragraphs (runs
+   with font family, size, bold, italic, underline, colour; alignment), tables (grid, cell borders,
+   shading), lists, and explicit page breaks. Anything outside that set is collected as an
+   unsupported-feature warning (FR-016b) rather than silently dropped.
+2. **Lay out** with `font.widthOfTextAtSize` for line breaking and `font.heightAtSize` for line
+   advance, tracking remaining page height and starting a new page when a block does not fit.
+3. **Draw** with `page.drawText`, `page.drawRectangle` (cell shading and borders), and
+   `page.drawLine` / `page.drawSvgPath` (rules).
+
+**Why this is achievable, where converting arbitrary DOCX was not**: the earlier blocker was
+reproducing *everything* Word can do. The clarified requirement is a **documented subset** — already
+agreed, already published in [contracts/template-authoring.md](./contracts/template-authoring.md),
+and already paired with a warning path for anything outside it. Text layout over a constrained set of
+block types with real font metrics is bounded work. It also produces vector, selectable, searchable
+text that can be written straight into an archive, which the print-dialog path could never do.
+
+**Verified pdf-lib capabilities** (<https://pdf-lib.js.org/>, MIT): custom TTF embedding via
+`registerFontkit` + `embedFont`; `widthOfTextAtSize` and `heightAtSize`; `drawText`, `drawRectangle`,
+`drawLine`, `drawSvgPath`; arbitrary page sizes via `addPage([w, h])`; and `setCreationDate` /
+`setModificationDate`, which R9 needs for byte-identical output.
+
+**Explicitly confirmed non-capability**: pdf-lib “does not support the use of HTML or CSS when adding
+content to a PDF.” There is no shortcut through HTML — the layout pass is the work.
+
+**Risk to record — pdf-lib maintenance**: the latest release, v1.17.1, is roughly five years old, and
+the repository has been largely dormant since. It has 8.6k stars and ~50k dependents, and PDF is a
+frozen format, so this is lower risk than dormancy usually implies — but it should be a conscious
+choice. The renderer sits behind one adapter (R11), so it stays replaceable.
+
+**Alternatives considered**:
+- *Browser Save-as-PDF via docx-preview* — cannot produce a file, so per-member PDF archives are
+  impossible and the leader must repeat a dialog per document. Rejected once PDF became a first-class
+  output for uploaded templates.
+- *Rasterizing HTML (html2canvas + jsPDF)* — non-selectable, non-searchable, large files.
+- *Headless LibreOffice, ConvertAPI, Apryse, Aspose* — every one is a server or a third-party
+  provider. Ruled out by the project constraint.
+- *WASM office suite* — tens of megabytes; disproportionate.
+
+---
+
+## R13. Fonts
+
+**Decision**: Self-host a small set of **metric-compatible** open fonts and map Word font families
+onto them, with a documented fallback.
+
+| Word font | Embedded substitute | Licence |
+|---|---|---|
+| Calibri | Carlito | SIL OFL |
+| Arial, Helvetica | Liberation Sans | SIL OFL |
+| Times New Roman | Liberation Serif | SIL OFL |
+| Courier New | Liberation Mono | SIL OFL |
+
+**Rationale**: Metric compatibility means each substitute has the same character widths as the font
+it replaces, so line breaks land in the same places and a card laid out in Word keeps its shape in
+the PDF. A visually-similar-but-different-metrics font would reflow every line and quietly ruin the
+fidelity the subset renderer exists to provide.
+
+All four are self-hosted in the build — no Google Fonts or other CDN, which would be both a
+third-party provider and a network call during a run (FR-022, FR-025).
+
+**Consequences**: An unmapped font falls back to the nearest family and is reported as an
+unsupported-feature warning, since line breaking will differ. pdf-lib's font subsetting reduces file
+size but its own docs note subsetting does not work for every font — verify per font, and if
+subsetting is enabled, confirm it is deterministic (R9).
+
+---
+
+## R9. Determinism
+
+**Decision**: A dedicated determinism test asserts that two runs over the same fixture produce
+byte-identical `.xlsx`, `.docx`, `.pdf`, and `.zip` output.
+
+**Rationale**: FR-011 and SC-004 are only meaningful if enforced mechanically. Four things break
+byte-identity and all must be pinned: ZIP entry timestamps (R7), PDF `CreationDate`/`ModDate` and
+document ID (pdf-lib lets both be set), any generated identifier, and object-key iteration order
+where output is built from a map. Grouping members must use a **stable sort**, so equal keys retain
+source order.
+
+---
+
+## R10. Preferences storage
+
+**Decision**: `localStorage`, one namespaced key, holding a versioned object restricted to the
+FR-028 allowlist. Every read is wrapped in try/catch and validated against a schema; any failure
+falls back to defaults silently.
+
+**Rationale**: FR-031 requires working where storage throws — Safari private browsing and
+storage-disabled profiles both throw on write, and *feature-detecting by presence alone is the
+common bug*, because `window.localStorage` exists and only fails on access. Detection must be a
+trial write in a try/catch. Schema validation on read covers FR's stale-preference edge case (a
+stored template id that no longer exists) and guards against a hand-edited value reaching
+application state.
+
+**Consequences**: Nothing report-derived may be written (FR-029). The Playwright suite asserts this
+directly by dumping storage after a complete run and failing on any fixture value — that is SC-014's
+verification.
+
+---
+
+## R11. Architecture: pure core, adapters at the edges
+
+**Decision**: A pure, I/O-free `core/` module holding parsing, normalization, grouping, filtering,
+and the canonical model. Every library from R3–R8 sits behind a thin adapter in `adapters/`. React
+components read from core and never call a document library directly.
+
+The OOXML→layout parse (R8 step 1) belongs in `core/` — it is pure and deterministic. Only the
+pdf-lib drawing pass is an adapter.
+
+**Rationale**: Constitution Principle III requires transformation logic to be testable without
+touching the filesystem, and Principle IV requires one canonical record model feeding every output.
+This structure makes both mechanically true rather than aspirational, and it is what makes the
+`write-excel-file` swap risk (R4) cheap.
+
+---
+
+## R12. Testing
+
+**Decision**: **Vitest** for unit and fixture tests; **Playwright** for browser end-to-end.
+
+**Rationale**: Vitest shares Vite's config and transform pipeline, so there is one build story.
+Playwright covers the three requirements that only exist in a real browser: FR-031 (storage blocked
+— Playwright can deny storage permissions and run a private context), FR-025 and SC-007 (offline —
+`context.setOffline(true)` after load, plus a request interceptor that fails the test on any
+outbound request), and FR-027 (phone-width guidance, via viewport emulation).
+
+**Fixtures**: de-identified sample exports under `samples/` per Principle I, plus fixture `.docx`
+templates for the R6 merge-field cases and for each supported PDF block type in R8.
+
+---
+
+## Resolved unknowns
+
+| Unknown | Resolution |
+|---|---|
+| DOCX templating with nested repetition, in-browser, no commercial tier | easy-template-x (R5) |
+| Word `MERGEFIELD` support | Custom pre-compilation normalization pass (R6) |
+| DOCX → PDF without a server or third-party service | Subset renderer over the merged OOXML on pdf-lib + fontkit (R8) |
+| Keeping PDF line breaks faithful to Word | Metric-compatible self-hosted fonts (R13) |
+| Spreadsheet writer that installs from public npm | write-excel-file (R4) |
+| Byte-identical output from ZIP-container formats | Fixed epoch on every ZIP entry and PDF date (R7, R9) |
+| Detecting unavailable storage | Trial write in try/catch, never presence checks (R10) |
+| Serving correctly from a subpath | Vite `base`, no absolute asset paths, `.nojekyll` (R1) |

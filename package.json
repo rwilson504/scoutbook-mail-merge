@@ -1,0 +1,53 @@
+{
+  "name": "scoutbook-mail-merge",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Turn a Scouting America report into mail-merge-ready Excel, Word, and PDF output, entirely in the browser.",
+  "type": "module",
+  "scripts": {
+    "check:arch": "node scripts/check-node-arch.mjs",
+    "predev": "npm run check:arch",
+    "dev": "vite",
+    "prebuild": "npm run check:arch",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "pretest": "npm run check:arch",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "eslint .",
+    "format": "prettier --write ."
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rwilson504/scoutbook-mail-merge.git"
+  },
+  "keywords": [],
+  "author": "Richard Wilson",
+  "license": "MIT",
+  "bugs": {
+    "url": "https://github.com/rwilson504/scoutbook-mail-merge/issues"
+  },
+  "homepage": "https://github.com/rwilson504/scoutbook-mail-merge#readme",
+  "dependencies": {
+    "fflate": "0.8.3",
+    "papaparse": "5.6.0",
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
+    "write-excel-file": "4.1.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/papaparse": "5.5.2",
+    "@types/react": "19.2.18",
+    "@types/react-dom": "19.2.4",
+    "@vitejs/plugin-react": "6.0.5",
+    "eslint": "10.8.1",
+    "globals": "17.11.0",
+    "jsdom": "29.1.1",
+    "prettier": "3.9.6",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.67.0",
+    "vite": "8.2.1",
+    "vitest": "4.1.10"
+  }
+}
