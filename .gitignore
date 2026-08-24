@@ -4,6 +4,9 @@
 *.local.csv
 samples/*.real.csv
 
+# Local working notes — not for a public repo
+SESSION_LOG.md
+
 # Python
 __pycache__/
 *.py[cod]
