@@ -181,13 +181,13 @@ independently startable. It remains independently *testable* against a pre-merge
 **Independent Test**: Load a report containing youth and adult members, filter to youth only, and
 confirm the produced spreadsheet contains only youth members.
 
-- [ ] T081 [P] [US4] Implement member type and unit subgroup filters in src/core/filter/filter-members.ts
-- [ ] T082 [US4] Refuse output with an explanation when the active filter matches no members, in src/core/filter/filter-members.ts
-- [ ] T083 [US4] Extend output column selection to user-chosen columns in src/core/filter/columns.ts
-- [ ] T084 [US4] Build the filter and column selection screen in src/ui/steps/FilterMembers.tsx
-- [ ] T085 [US4] Disable filters whose backing column is unmapped, with an explanation, in src/ui/steps/FilterMembers.tsx
-- [ ] T086 [US4] Apply the active filter consistently across workbook, Word, and PDF output in src/ui/steps/Output.tsx
-- [ ] T087 [P] [US4] Add filter tests including the empty-result case in tests/unit/filter.test.ts
+- [X] T081 [P] [US4] Implement member type and unit subgroup filters in src/core/filter/filter-members.ts
+- [X] T082 [US4] Refuse output with an explanation when the active filter matches no members, in src/core/filter/filter-members.ts
+- [X] T083 [US4] Extend output column selection to user-chosen columns in src/core/filter/columns.ts
+- [X] T084 [US4] Build the filter and column selection screen in src/ui/steps/FilterMembers.tsx
+- [X] T085 [US4] Disable filters whose backing column is unmapped, with an explanation, in src/ui/steps/FilterMembers.tsx
+- [X] T086 [US4] Apply the active filter consistently across workbook, Word, and PDF output in src/ui/steps/Output.tsx
+- [X] T087 [P] [US4] Add filter tests including the empty-result case in tests/unit/filter.test.ts
 
 **Checkpoint**: Filtering works identically across every output format
 
@@ -311,5 +311,6 @@ Task: "Implement mailing-address block assembly in src/core/normalize/address.ts
   the UI depends on it — a wrong assumption here surfaces as templates that merge to blank.
 - **T035, T037, T066, T076 (determinism)** will fail at library defaults. Treat a determinism failure
   as a real defect, not a flaky test.
+
 
 

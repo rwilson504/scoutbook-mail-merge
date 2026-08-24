@@ -7,14 +7,20 @@ import { deterministicBlob } from '../archive/deterministic.js';
 const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 /** Pure: the sheet a workbook is built from, so it can be asserted without touching a library. */
-export function buildSheetRows(members: MemberRecord[], columns: OutputColumn[]): string[][] {
+export function buildSheetRows(
+  members: readonly MemberRecord[],
+  columns: readonly OutputColumn[],
+): string[][] {
   return [
     columns.map((c) => c.header),
     ...members.map((member) => columns.map((c) => cellValue(member, c.fieldId))),
   ];
 }
 
-export async function writeWorkbook(members: MemberRecord[], columns: OutputColumn[]): Promise<Blob> {
+export async function writeWorkbook(
+  members: readonly MemberRecord[],
+  columns: readonly OutputColumn[],
+): Promise<Blob> {
   const rows = buildSheetRows(members, columns);
 
   const sheetData = rows.map((row, rowIndex) =>

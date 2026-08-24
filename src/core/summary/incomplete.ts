@@ -13,7 +13,7 @@ export interface IncompleteRecord {
  * can fix the source rather than discover it after printing (FR-018).
  */
 export function findIncompleteRecords(
-  members: MemberRecord[],
+  members: readonly MemberRecord[],
   memberTagNames: string[],
 ): IncompleteRecord[] {
   const fields = memberTagNames

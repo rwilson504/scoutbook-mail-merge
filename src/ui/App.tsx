@@ -11,7 +11,13 @@ import {
   type OutputFormat,
 } from './produce.js';
 import { runPipeline } from '../core/pipeline.js';
-import { defaultColumns } from '../core/filter/columns.js';
+import { availableColumns, defaultColumns, selectedColumns, type ColumnId } from '../core/filter/columns.js';
+import {
+  applyFilter,
+  filterOptions,
+  NO_FILTER,
+  type MemberFilter,
+} from '../core/filter/filter-members.js';
 import { findIncompleteRecords } from '../core/summary/incomplete.js';
 import { REPORT_TYPES, findReportType } from '../core/reports/index.js';
 import { describeExpectedColumns } from '../core/reports/identify.js';
@@ -19,6 +25,7 @@ import type { FieldId } from '../core/model/fields.js';
 import type { SourceReport } from '../core/model/source-report.js';
 import { SourceReportError } from '../core/model/source-report.js';
 import { ChooseTemplate } from './steps/ChooseTemplate.js';
+import { FilterMembers } from './steps/FilterMembers.js';
 import {
   describeFlag,
   describePartial,
@@ -46,6 +53,8 @@ export function App() {
   const [templateError, setTemplateError] = useState<string | null>(null);
   const [granularity, setGranularity] = useState<Granularity>('combined');
   const [format, setFormat] = useState<OutputFormat>('word');
+  const [filter, setFilter] = useState<MemberFilter>(NO_FILTER);
+  const [columns, setColumns] = useState<ColumnId[] | null>(null);
   const [pdfWarnings, setPdfWarnings] = useState<readonly LayoutWarning[]>([]);
   const [busy, setBusy] = useState(false);
 
@@ -103,16 +112,41 @@ export function App() {
     };
   }, [template, format]);
 
+  const options = useMemo(
+    () => filterOptions(result?.members ?? []),
+    [result],
+  );
+
+  // One filtered set feeds the workbook, the Word merge, and the PDF alike (T086).
+  const outcome = useMemo(
+    () => applyFilter(result?.members ?? [], filter),
+    [result, filter],
+  );
+
+  const columnChoices = useMemo(
+    () => availableColumns(result?.members ?? []),
+    [result],
+  );
+
+  const activeColumns = useMemo(() => {
+    if (!result) return [];
+    return columns === null
+      ? defaultColumns(outcome.members)
+      : selectedColumns(outcome.members, columns);
+  }, [result, columns, outcome]);
+
   const incomplete = useMemo(() => {
     if (!result || !inspection) return [];
-    return findIncompleteRecords(result.members, inspection.memberTagNames);
-  }, [result, inspection]);
+    return findIncompleteRecords(outcome.members, inspection.memberTagNames);
+  }, [result, inspection, outcome]);
 
   const onSelectFile = useCallback(async (file: File) => {
     setError(null);
     setOverrideId('');
     setManual({});
     setTemplate(null);
+    setFilter(NO_FILTER);
+    setColumns(null);
     try {
       setReport(await parseCsvFile(file));
     } catch (e) {
@@ -122,31 +156,32 @@ export function App() {
   }, []);
 
   const onDownload = useCallback(async () => {
-    if (!result) return;
-    const blob = await writeWorkbook(result.members, defaultColumns(result.members));
+    if (!result || outcome.refusal) return;
+    const blob = await writeWorkbook(outcome.members, activeColumns);
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
     link.download = 'members.xlsx';
     link.click();
     URL.revokeObjectURL(url);
-  }, [result]);
+  }, [result, outcome, activeColumns]);
 
   const onMerge = useCallback(async () => {
-    if (!result || !inspection) return;
+    if (!result || !inspection || outcome.refusal) return;
     setBusy(true);
 
     try {
-      const file = await produceOutput(inspection, result.members, format, granularity);
+      const file = await produceOutput(inspection, outcome.members, format, granularity);
       download(file.bytes, file.name, file.mime);
     } finally {
       setBusy(false);
     }
-  }, [result, inspection, granularity, format]);
+  }, [result, inspection, outcome, granularity, format]);
 
   const identification = result?.summary.identification;
   const isUnknown = identification?.status === 'unknown';
-  const blocked = isUnknown && !overrideId && Object.keys(manual).length === 0;
+  const blocked =
+    (isUnknown && !overrideId && Object.keys(manual).length === 0) || outcome.refusal !== null;
 
   return (
     <main className="app">
@@ -271,12 +306,26 @@ export function App() {
             </ul>
           </section>
 
+          <FilterMembers
+            options={options}
+            filter={filter}
+            onFilter={setFilter}
+            columns={columnChoices}
+            selected={columns ?? defaultColumns(result.members).map((c) => c.fieldId)}
+            onColumns={setColumns}
+            matched={outcome.members.length}
+            total={result.members.length}
+            refusal={outcome.refusal}
+          />
+
           <section>
-            <h2>5. Download</h2>
+            <h2>6. Download the spreadsheet</h2>
             <button type="button" onClick={() => void onDownload()} disabled={blocked}>
               Download spreadsheet
             </button>
-            {blocked && <p>Map a column or choose a report type first.</p>}
+            {isUnknown && !overrideId && Object.keys(manual).length === 0 && (
+              <p>Map a column or choose a report type first.</p>
+            )}
           </section>
 
           <ChooseTemplate
