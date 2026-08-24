@@ -205,28 +205,44 @@ choice. The renderer sits behind one adapter (R11), so it stays replaceable.
 
 ## R13. Fonts
 
-**Decision**: Self-host a small set of **metric-compatible** open fonts and map Word font families
-onto them, with a documented fallback.
+**Decision**: Map Word font families onto metric-compatible substitutes, taking them from pdf-lib's
+zero-byte standard-14 set wherever one exists and embedding a self-hosted open font only where it
+does not.
 
-| Word font | Embedded substitute | Licence |
-|---|---|---|
-| Calibri | Carlito | SIL OFL |
-| Arial, Helvetica | Liberation Sans | SIL OFL |
-| Times New Roman | Liberation Serif | SIL OFL |
-| Courier New | Liberation Mono | SIL OFL |
+| Word font | Substitute | Source | Cost |
+|---|---|---|---|
+| Calibri | Carlito | Self-hosted TTF, SIL OFL | 4 files, 2.6 MB, loaded on demand |
+| Arial, Helvetica | Helvetica | pdf-lib standard-14 | 0 bytes |
+| Times New Roman | Times Roman | pdf-lib standard-14 | 0 bytes |
+| Courier New | Courier | pdf-lib standard-14 | 0 bytes |
 
 **Rationale**: Metric compatibility means each substitute has the same character widths as the font
 it replaces, so line breaks land in the same places and a card laid out in Word keeps its shape in
 the PDF. A visually-similar-but-different-metrics font would reflow every line and quietly ruin the
 fidelity the subset renderer exists to provide.
 
-All four are self-hosted in the build — no Google Fonts or other CDN, which would be both a
-third-party provider and a network call during a run (FR-022, FR-025).
+Arial, Times New Roman, and Courier New were each drawn to be metric-compatible with Helvetica,
+Times, and Courier respectively — that is the historical relationship, not an approximation — so the
+standard-14 fonts are the *most* faithful substitute available and happen to cost nothing to embed.
+Only Calibri has no standard-14 counterpart, so Carlito is the one family we ship.
 
-**Consequences**: An unmapped font falls back to the nearest family and is reported as an
-unsupported-feature warning, since line breaking will differ. pdf-lib's font subsetting reduces file
-size but its own docs note subsetting does not work for every font — verify per font, and if
-subsetting is enabled, confirm it is deterministic (R9).
+**Revision — this replaces an earlier plan to self-host Liberation Sans/Serif/Mono alongside
+Carlito.** Two things forced it. First, cost: 16 TTFs is roughly 10 MB of binaries in the repository
+to reproduce three families that pdf-lib already carries for free. Second, availability: the
+Liberation releases publish no downloadable assets, and the Croscore equivalents in Google Fonts are
+incomplete — Tinos and Cousine ship static builds but Arimo is variable-only, which pdf-lib embeds
+at a single default weight, so bold would silently not work.
+
+**Consequences**: The standard-14 fonts can only encode WinAnsi, which stops short of names like
+*Nguyễn* that a real roster will contain. Text that a resolved standard font cannot encode falls back
+to embedded Carlito, which covers Latin Extended-A, Greek, and Cyrillic. That is reported as a font
+fallback warning under FR-016b, because the metrics change with it. Characters no available font can
+represent are reported rather than crashing the run. An unmapped font family likewise falls back to
+the nearest family and is warned about, since its line breaking will differ.
+
+The four Carlito files are fetched from the app's own origin the first time a PDF is produced, not
+bundled into the main script, and only the styles a template actually uses are loaded — no CDN and no
+third-party provider (FR-022, FR-025).
 
 ---
 
