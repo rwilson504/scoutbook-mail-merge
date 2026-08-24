@@ -29,6 +29,7 @@
   },
   "homepage": "https://github.com/rwilson504/scoutbook-mail-merge#readme",
   "dependencies": {
+    "easy-template-x": "7.2.6",
     "fflate": "0.8.3",
     "papaparse": "5.6.0",
     "react": "19.2.8",

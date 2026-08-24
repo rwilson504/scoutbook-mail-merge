@@ -119,25 +119,25 @@ output, combined or one document per member.
 **Independent Test**: With a report loaded, upload a template containing two placeholders and confirm
 every member produced a correctly filled section, and the uploaded file is unchanged.
 
-- [ ] T048 [P] [US2] Implement simple merge-field (w:fldSimple) rewriting to text tokens in src/core/ooxml/merge-fields.ts
-- [ ] T049 [US2] Add complex merge-field (w:fldChar / w:instrText) rewriting and switch stripping in src/core/ooxml/merge-fields.ts
-- [ ] T050 [P] [US2] Create fixture templates for merge-field-only, token-only, and mixed placeholders in samples/templates/
-- [ ] T051 [P] [US2] Add merge-field normalization tests covering both field forms in tests/unit/merge-fields.test.ts
-- [ ] T052 [US2] Implement the easy-template-x merge adapter in src/adapters/docx/merge-docx.ts
-- [ ] T053 [US2] Implement placeholder inspection via parseTags, reporting per-kind counts, in src/adapters/docx/inspect-template.ts
-- [ ] T054 [US2] Implement placeholder-to-field matching ignoring case, spaces, and underscores in src/core/ooxml/match-placeholders.ts
-- [ ] T055 [US2] Implement template layout detection for record block, item list section, and block capacity in src/core/ooxml/detect-layout.ts
-- [ ] T056 [US2] Bind the item list section to MemberRecord.items with no stray empty entries in src/adapters/docx/merge-docx.ts
-- [ ] T057 [US2] Bind the record block across members and leave surplus final-sheet blocks empty in src/adapters/docx/merge-docx.ts
-- [ ] T058 [P] [US2] Implement the fflate archive writer using the fixed-epoch helper in src/adapters/archive/zip.ts
-- [ ] T059 [US2] Implement per-member filename derivation with deterministic collision suffixes in src/core/summary/filenames.ts
+- [X] T048 [P] [US2] Implement simple merge-field (w:fldSimple) rewriting to text tokens in src/core/ooxml/merge-fields.ts
+- [X] T049 [US2] Add complex merge-field (w:fldChar / w:instrText) rewriting and switch stripping in src/core/ooxml/merge-fields.ts
+- [X] T050 [P] [US2] Create fixture templates for merge-field-only, token-only, and mixed placeholders in samples/templates/
+- [X] T051 [P] [US2] Add merge-field normalization tests covering both field forms in tests/unit/merge-fields.test.ts
+- [X] T052 [US2] Implement the easy-template-x merge adapter in src/adapters/docx/merge-docx.ts
+- [X] T053 [US2] Implement placeholder inspection via parseTags, reporting per-kind counts, in src/adapters/docx/inspect-template.ts
+- [X] T054 [US2] Implement placeholder-to-field matching ignoring case, spaces, and underscores in src/core/ooxml/match-placeholders.ts
+- [X] T055 [US2] Implement template layout detection for record block, item list section, and block capacity in src/core/ooxml/detect-layout.ts
+- [X] T056 [US2] Bind the item list section to MemberRecord.items with no stray empty entries in src/adapters/docx/merge-docx.ts
+- [X] T057 [US2] Bind the record block across members and leave surplus final-sheet blocks empty in src/adapters/docx/merge-docx.ts
+- [X] T058 [P] [US2] Implement the fflate archive writer using the fixed-epoch helper in src/adapters/archive/zip.ts
+- [X] T059 [US2] Implement per-member filename derivation with deterministic collision suffixes in src/core/summary/filenames.ts
 - [ ] T060 [P] [US2] Author the Purchase Order award card starter template showing scout name, den, and award titles with "N ×" only when quantity exceeds 1, in src/templates/purchase-order-award-card.docx
 - [ ] T061 [US2] Implement the starter template registry filtered by identified report type in src/templates/index.ts
 - [ ] T062 [US2] Build the template step with starter download and template upload in src/ui/steps/ChooseTemplate.tsx
 - [ ] T063 [US2] Surface unmatched placeholders, placeholder counts, and detected layout in the run summary before merging, in src/ui/steps/RunSummary.tsx
-- [ ] T064 [P] [US2] Add merge fixture tests for both placeholder kinds, mixed templates, and template immutability in tests/fixtures/merge.test.ts
-- [ ] T065 [P] [US2] Add archive tests for one-file-per-member and filename collisions in tests/fixtures/archive.test.ts
-- [ ] T066 [P] [US2] Extend the determinism harness to assert byte-identical .docx and .zip in tests/fixtures/determinism.test.ts
+- [X] T064 [P] [US2] Add merge fixture tests for both placeholder kinds, mixed templates, and template immutability in tests/fixtures/merge.test.ts
+- [X] T065 [P] [US2] Add archive tests for one-file-per-member and filename collisions in tests/fixtures/archive.test.ts
+- [X] T066 [P] [US2] Extend the determinism harness to assert byte-identical .docx and .zip in tests/fixtures/determinism.test.ts
 - [ ] T110 [US2] Build RunSummary.incompleteRecords from placeholders whose backing field is blank, and surface it before merging, in src/core/summary/build-summary.ts and src/ui/steps/RunSummary.tsx (FR-018)
 
 **Checkpoint**: Word output works for starter and user-supplied templates
