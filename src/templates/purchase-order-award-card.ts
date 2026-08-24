@@ -1,0 +1,50 @@
+const BORDER = `<w:tblBorders>
+<w:top w:val="single" w:sz="8" w:color="777777"/>
+<w:left w:val="single" w:sz="8" w:color="777777"/>
+<w:bottom w:val="single" w:sz="8" w:color="777777"/>
+<w:right w:val="single" w:sz="8" w:color="777777"/>
+<w:insideH w:val="single" w:sz="8" w:color="777777"/>
+<w:insideV w:val="single" w:sz="8" w:color="777777"/>
+</w:tblBorders>`;
+
+function run(text: string, properties = ''): string {
+  return `<w:r>${properties}<w:t xml:space="preserve">${text}</w:t></w:r>`;
+}
+
+function para(content: string, properties = ''): string {
+  return `<w:p>${properties}${content}</w:p>`;
+}
+
+const NAME_STYLE = '<w:rPr><w:b/><w:sz w:val="32"/></w:rPr>';
+const DEN_STYLE = '<w:rPr><w:i/><w:sz w:val="22"/><w:color w:val="555555"/></w:rPr>';
+const ITEM_STYLE = '<w:rPr><w:sz w:val="22"/></w:rPr>';
+const HEADING_STYLE = '<w:rPr><w:b/><w:sz w:val="20"/><w:color w:val="555555"/></w:rPr>';
+
+function cell(width: number, content: string): string {
+  return `<w:tc><w:tcPr><w:tcW w:w="${width}" w:type="dxa"/></w:tcPr>${content}</w:tc>`;
+}
+
+/**
+ * One card per table row, so several fit on a sheet. The record block tags sit in different
+ * cells of the row because that is what makes the loop repeat the row rather than the cell
+ * contents — see contracts/template-authoring.md.
+ */
+export const AWARD_CARD_BODY = `<w:tbl>
+<w:tblPr><w:tblW w:w="0" w:type="auto"/>${BORDER}</w:tblPr>
+<w:tblGrid><w:gridCol w:w="4320"/><w:gridCol w:w="5040"/></w:tblGrid>
+<w:tr>
+${cell(
+  4320,
+  para(run('{#members}') + run('{FirstName} {LastName}', NAME_STYLE)) + para(run('{Den}', DEN_STYLE)),
+)}
+${cell(
+  5040,
+  para(run('Earned', HEADING_STYLE)) +
+    para(run('{#items}')) +
+    para(run('{label}', ITEM_STYLE)) +
+    para(run('{/items}')) +
+    para(run('{/members}')),
+)}
+</w:tr>
+</w:tbl>
+<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="720" w:right="720" w:bottom="720" w:left="720"/></w:sectPr>`;

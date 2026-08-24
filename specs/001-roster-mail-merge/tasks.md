@@ -131,14 +131,14 @@ every member produced a correctly filled section, and the uploaded file is uncha
 - [X] T057 [US2] Bind the record block across members and leave surplus final-sheet blocks empty in src/adapters/docx/merge-docx.ts
 - [X] T058 [P] [US2] Implement the fflate archive writer using the fixed-epoch helper in src/adapters/archive/zip.ts
 - [X] T059 [US2] Implement per-member filename derivation with deterministic collision suffixes in src/core/summary/filenames.ts
-- [ ] T060 [P] [US2] Author the Purchase Order award card starter template showing scout name, den, and award titles with "N ×" only when quantity exceeds 1, in src/templates/purchase-order-award-card.docx
-- [ ] T061 [US2] Implement the starter template registry filtered by identified report type in src/templates/index.ts
-- [ ] T062 [US2] Build the template step with starter download and template upload in src/ui/steps/ChooseTemplate.tsx
-- [ ] T063 [US2] Surface unmatched placeholders, placeholder counts, and detected layout in the run summary before merging, in src/ui/steps/RunSummary.tsx
+- [X] T060 [P] [US2] Author the Purchase Order award card starter template showing scout name, den, and award titles with "N ×" only when quantity exceeds 1, in src/templates/purchase-order-award-card.docx
+- [X] T061 [US2] Implement the starter template registry filtered by identified report type in src/templates/index.ts
+- [X] T062 [US2] Build the template step with starter download and template upload in src/ui/steps/ChooseTemplate.tsx
+- [X] T063 [US2] Surface unmatched placeholders, placeholder counts, and detected layout in the run summary before merging, in src/ui/steps/RunSummary.tsx
 - [X] T064 [P] [US2] Add merge fixture tests for both placeholder kinds, mixed templates, and template immutability in tests/fixtures/merge.test.ts
 - [X] T065 [P] [US2] Add archive tests for one-file-per-member and filename collisions in tests/fixtures/archive.test.ts
 - [X] T066 [P] [US2] Extend the determinism harness to assert byte-identical .docx and .zip in tests/fixtures/determinism.test.ts
-- [ ] T110 [US2] Build RunSummary.incompleteRecords from placeholders whose backing field is blank, and surface it before merging, in src/core/summary/build-summary.ts and src/ui/steps/RunSummary.tsx (FR-018)
+- [X] T110 [US2] Build RunSummary.incompleteRecords from placeholders whose backing field is blank, and surface it before merging, in src/core/summary/build-summary.ts and src/ui/steps/RunSummary.tsx (FR-018)
 
 **Checkpoint**: Word output works for starter and user-supplied templates
 
@@ -311,3 +311,4 @@ Task: "Implement mailing-address block assembly in src/core/normalize/address.ts
   the UI depends on it — a wrong assumption here surfaces as templates that merge to blank.
 - **T035, T037, T066, T076 (determinism)** will fail at library defaults. Treat a determinism failure
   as a real defect, not a flaky test.
+
