@@ -155,20 +155,20 @@ the same member sections and reproduces every supported formatting feature.
 **Dependency note**: This story consumes the merged document produced in User Story 2, so it is not
 independently startable. It remains independently *testable* against a pre-merged fixture.
 
-- [ ] T067 [P] [US3] Add self-hosted Carlito and Liberation Sans/Serif/Mono TTFs with licence notices in src/fonts/
-- [ ] T068 [P] [US3] Implement Word-family to embedded-font mapping with fallback warnings in src/core/ooxml/font-map.ts
-- [ ] T069 [US3] Parse sections, page size, orientation, and margins into the layout model in src/core/ooxml/layout/sections.ts
-- [ ] T070 [US3] Parse paragraphs and runs including bold, italic, underline, size, colour, and alignment in src/core/ooxml/layout/paragraphs.ts
-- [ ] T071 [US3] Parse tables including grid, cell borders, and shading in src/core/ooxml/layout/tables.ts
-- [ ] T072 [US3] Parse bulleted and numbered lists in src/core/ooxml/layout/lists.ts
-- [ ] T073 [US3] Parse explicit page breaks and collect unsupported constructs as warnings in src/core/ooxml/layout/index.ts
-- [ ] T074 [US3] Implement line breaking and pagination against an injected text-measurement function in src/core/ooxml/layout/measure.ts
-- [ ] T075 [US3] Implement the pdf-lib drawing pass with fontkit registration, supplying the measurement function to core, in src/adapters/pdf/render-pdf.ts
-- [ ] T076 [US3] Pin PDF creation date, modification date, and document identifier for byte-identical output in src/adapters/pdf/render-pdf.ts
-- [ ] T077 [US3] Add PDF as a selectable output format and write per-member PDFs into the archive in src/ui/steps/Output.tsx
-- [ ] T078 [US3] Report unsupported formatting and font fallbacks before producing the PDF in src/ui/steps/RunSummary.tsx
-- [ ] T079 [P] [US3] Create fixture templates covering each supported block type plus header, footer, and floating-image cases in samples/templates/
-- [ ] T080 [P] [US3] Add PDF fixture tests for layout fidelity, unsupported-feature warnings, and byte-identical output in tests/fixtures/pdf.test.ts
+- [X] T067 [P] [US3] Add self-hosted Carlito and Liberation Sans/Serif/Mono TTFs with licence notices in src/fonts/
+- [X] T068 [P] [US3] Implement Word-family to embedded-font mapping with fallback warnings in src/core/ooxml/font-map.ts
+- [X] T069 [US3] Parse sections, page size, orientation, and margins into the layout model in src/core/ooxml/layout/sections.ts
+- [X] T070 [US3] Parse paragraphs and runs including bold, italic, underline, size, colour, and alignment in src/core/ooxml/layout/paragraphs.ts
+- [X] T071 [US3] Parse tables including grid, cell borders, and shading in src/core/ooxml/layout/tables.ts
+- [X] T072 [US3] Parse bulleted and numbered lists in src/core/ooxml/layout/lists.ts
+- [X] T073 [US3] Parse explicit page breaks and collect unsupported constructs as warnings in src/core/ooxml/layout/index.ts
+- [X] T074 [US3] Implement line breaking and pagination against an injected text-measurement function in src/core/ooxml/layout/measure.ts
+- [X] T075 [US3] Implement the pdf-lib drawing pass with fontkit registration, supplying the measurement function to core, in src/adapters/pdf/render-pdf.ts
+- [X] T076 [US3] Pin PDF creation date, modification date, and document identifier for byte-identical output in src/adapters/pdf/render-pdf.ts
+- [X] T077 [US3] Add PDF as a selectable output format and write per-member PDFs into the archive in src/ui/steps/Output.tsx
+- [X] T078 [US3] Report unsupported formatting and font fallbacks before producing the PDF in src/ui/steps/RunSummary.tsx
+- [X] T079 [P] [US3] Create fixture templates covering each supported block type plus header, footer, and floating-image cases in samples/templates/
+- [X] T080 [P] [US3] Add PDF fixture tests for layout fidelity, unsupported-feature warnings, and byte-identical output in tests/fixtures/pdf.test.ts
 
 **Checkpoint**: All three output formats work from a single uploaded template
 
@@ -311,4 +311,5 @@ Task: "Implement mailing-address block assembly in src/core/normalize/address.ts
   the UI depends on it — a wrong assumption here surfaces as templates that merge to blank.
 - **T035, T037, T066, T076 (determinism)** will fail at library defaults. Treat a determinism failure
   as a real defect, not a flaky test.
+
 

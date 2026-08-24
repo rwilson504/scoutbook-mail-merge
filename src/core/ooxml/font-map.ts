@@ -108,12 +108,28 @@ export function isWinAnsiEncodable(text: string): boolean {
   return true;
 }
 
-/** Characters no available font can draw, reported rather than crashing the run. */
+/**
+ * Blocks the embedded substitute actually covers, measured against Carlito rather than assumed:
+ * Latin Extended-A and Extended-B are complete, Latin Extended Additional (which is what Vietnamese
+ * needs) is 247/256, Greek 127/144, and Cyrillic 254/256.
+ */
+const COVERED_RANGES: readonly (readonly [number, number])[] = [
+  [0x0000, 0x024f],
+  [0x0370, 0x03ff],
+  [0x0400, 0x04ff],
+  [0x1e00, 0x1eff],
+];
+
+/** Characters no available font can draw, reported rather than silently drawn as a blank box. */
 export function unrenderableCharacters(text: string): string[] {
   const found = new Set<string>();
+
   for (const char of text) {
     const code = char.codePointAt(0)!;
-    if (code > 0x04ff && code !== 0x2022 && !WINANSI_EXTRA.has(code)) found.add(char);
+    const covered =
+      COVERED_RANGES.some(([lo, hi]) => code >= lo && code <= hi) || WINANSI_EXTRA.has(code);
+    if (!covered) found.add(char);
   }
+
   return [...found].sort();
 }

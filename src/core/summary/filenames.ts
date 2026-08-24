@@ -9,7 +9,7 @@ const UNSAFE = /[<>:"/\\|?*\u0000-\u001f]/g;
  * random or time-based suffix — FR-011 requires the same input to produce the same filenames
  * on every run (FR-015b).
  */
-export function memberFilenames(members: MemberRecord[], extension: string): string[] {
+export function memberFilenames(members: readonly MemberRecord[], extension: string): string[] {
   const used = new Map<string, number>();
 
   return members.map((member) => {

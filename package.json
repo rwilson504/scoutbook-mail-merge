@@ -29,9 +29,11 @@
   },
   "homepage": "https://github.com/rwilson504/scoutbook-mail-merge#readme",
   "dependencies": {
+    "@pdf-lib/fontkit": "^1.1.1",
     "easy-template-x": "7.2.6",
     "fflate": "0.8.3",
     "papaparse": "5.6.0",
+    "pdf-lib": "^1.17.1",
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "write-excel-file": "4.1.1"

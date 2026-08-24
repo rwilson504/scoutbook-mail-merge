@@ -15,7 +15,7 @@ export const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordproc
  */
 export async function mergeCombined(
   inspection: TemplateInspection,
-  members: MemberRecord[],
+  members: readonly MemberRecord[],
 ): Promise<Uint8Array> {
   const handler = new TemplateHandler();
   const data = {

@@ -1,13 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { parseCsvFile } from '../adapters/csv/parse-csv.js';
 import { writeWorkbook } from '../adapters/workbook/write-workbook.js';
-import { inspectTemplate } from '../adapters/docx/inspect-template.js';
 import type { TemplateInspection } from '../adapters/docx/inspect-template.js';
-import { DOCX_MIME, mergeCombined, mergeOne } from '../adapters/docx/merge-docx.js';
-import { ZIP_MIME, buildArchive } from '../adapters/archive/zip.js';
+import type { LayoutWarning } from '../core/ooxml/layout/types.js';
+import {
+  inspectForPdfLazily,
+  inspectTemplateLazily,
+  produceOutput,
+  type Granularity,
+  type OutputFormat,
+} from './produce.js';
 import { runPipeline } from '../core/pipeline.js';
 import { defaultColumns } from '../core/filter/columns.js';
-import { memberFilenames } from '../core/summary/filenames.js';
 import { findIncompleteRecords } from '../core/summary/incomplete.js';
 import { REPORT_TYPES, findReportType } from '../core/reports/index.js';
 import { describeExpectedColumns } from '../core/reports/identify.js';
@@ -40,7 +44,9 @@ export function App() {
   const [template, setTemplate] = useState<{ bytes: Uint8Array; name: string } | null>(null);
   const [inspection, setInspection] = useState<TemplateInspection | null>(null);
   const [templateError, setTemplateError] = useState<string | null>(null);
-  const [granularity, setGranularity] = useState<'combined' | 'per-member'>('combined');
+  const [granularity, setGranularity] = useState<Granularity>('combined');
+  const [format, setFormat] = useState<OutputFormat>('word');
+  const [pdfWarnings, setPdfWarnings] = useState<readonly LayoutWarning[]>([]);
   const [busy, setBusy] = useState(false);
 
   const result = useMemo(() => {
@@ -54,12 +60,13 @@ export function App() {
   useEffect(() => {
     if (!template) {
       setInspection(null);
+      setPdfWarnings([]);
       return;
     }
     let cancelled = false;
     setTemplateError(null);
 
-    inspectTemplate(template.bytes)
+    inspectTemplateLazily(template.bytes)
       .then((next) => {
         if (!cancelled) setInspection(next);
       })
@@ -74,6 +81,27 @@ export function App() {
       cancelled = true;
     };
   }, [template]);
+
+  // Deferred until PDF is actually wanted, so a Word-only run never loads the PDF renderer.
+  useEffect(() => {
+    if (!template || format === 'word') {
+      setPdfWarnings([]);
+      return;
+    }
+    let cancelled = false;
+
+    inspectForPdfLazily(template.bytes)
+      .then((next) => {
+        if (!cancelled) setPdfWarnings(next);
+      })
+      .catch(() => {
+        if (!cancelled) setPdfWarnings([]);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [template, format]);
 
   const incomplete = useMemo(() => {
     if (!result || !inspection) return [];
@@ -107,22 +135,14 @@ export function App() {
   const onMerge = useCallback(async () => {
     if (!result || !inspection) return;
     setBusy(true);
-    try {
-      if (granularity === 'combined') {
-        download(await mergeCombined(inspection, result.members), 'merged.docx', DOCX_MIME);
-        return;
-      }
 
-      const names = memberFilenames(result.members, 'docx');
-      const entries = [];
-      for (const [i, member] of result.members.entries()) {
-        entries.push({ name: names[i]!, bytes: await mergeOne(inspection, member) });
-      }
-      download(buildArchive(entries), 'merged-documents.zip', ZIP_MIME);
+    try {
+      const file = await produceOutput(inspection, result.members, format, granularity);
+      download(file.bytes, file.name, file.mime);
     } finally {
       setBusy(false);
     }
-  }, [result, inspection, granularity]);
+  }, [result, inspection, granularity, format]);
 
   const identification = result?.summary.identification;
   const isUnknown = identification?.status === 'unknown';
@@ -298,31 +318,74 @@ export function App() {
                     blank ({[...new Set(incomplete.flatMap((r) => r.missingFieldIds))].join(', ')}).
                   </p>
                 )}
+
+                {(format === 'pdf' || format === 'both') && pdfWarnings.length > 0 && (
+                  <div role="alert">
+                    <p>
+                      The PDF cannot reproduce everything in this template, so its layout may differ
+                      from the Word version:
+                    </p>
+                    <ul>
+                      {pdfWarnings.map((warning) => (
+                        <li key={`${warning.feature}|${warning.detail ?? ''}`}>
+                          {warning.feature}
+                          {warning.detail ? ` — ${warning.detail}` : ''}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
               </section>
 
               <section>
                 <h2>8. Produce documents</h2>
-                <label>
-                  <input
-                    type="radio"
-                    name="granularity"
-                    checked={granularity === 'combined'}
-                    onChange={() => setGranularity('combined')}
-                  />{' '}
-                  One combined document
-                </label>{' '}
-                <label>
-                  <input
-                    type="radio"
-                    name="granularity"
-                    checked={granularity === 'per-member'}
-                    onChange={() => setGranularity('per-member')}
-                  />{' '}
-                  One document per member, in a single archive
-                </label>
+
+                <fieldset>
+                  <legend>Format</legend>
+                  {(
+                    [
+                      ['word', 'Word'],
+                      ['pdf', 'PDF'],
+                      ['both', 'Both'],
+                    ] as const
+                  ).map(([value, label]) => (
+                    <label key={value}>
+                      <input
+                        type="radio"
+                        name="format"
+                        checked={format === value}
+                        onChange={() => setFormat(value)}
+                      />{' '}
+                      {label}
+                    </label>
+                  ))}
+                </fieldset>
+
+                <fieldset>
+                  <legend>Delivery</legend>
+                  <label>
+                    <input
+                      type="radio"
+                      name="granularity"
+                      checked={granularity === 'combined'}
+                      onChange={() => setGranularity('combined')}
+                    />{' '}
+                    One combined document
+                  </label>{' '}
+                  <label>
+                    <input
+                      type="radio"
+                      name="granularity"
+                      checked={granularity === 'per-member'}
+                      onChange={() => setGranularity('per-member')}
+                    />{' '}
+                    One document per member, in a single archive
+                  </label>
+                </fieldset>
+
                 <p>
                   <button type="button" onClick={() => void onMerge()} disabled={blocked || busy}>
-                    {busy ? 'Working…' : 'Download Word output'}
+                    {busy ? 'Working…' : 'Download merged output'}
                   </button>
                 </p>
               </section>

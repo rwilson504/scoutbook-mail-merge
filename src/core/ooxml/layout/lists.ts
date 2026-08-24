@@ -16,10 +16,14 @@ export interface NumberingDefinitions {
 
 export const NO_NUMBERING: NumberingDefinitions = { byNumId: new Map() };
 
+/**
+ * Kept to glyphs WinAnsi can encode, because a marker is drawn in the paragraph's own font and
+ * that may be one of the standard-14 fonts, which would otherwise fail on it.
+ */
 const BULLET_GLYPHS: Readonly<Record<string, string>> = {
   '': '\u2022',
-  o: '\u25cb',
-  '\uf0a7': '\u25aa',
+  o: 'o',
+  '\uf0a7': '\u2022',
   '\uf0b7': '\u2022',
   '\uf06c': '\u2022',
 };

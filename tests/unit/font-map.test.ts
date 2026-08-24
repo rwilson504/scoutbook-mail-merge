@@ -117,8 +117,8 @@ describe('fontForText', () => {
 });
 
 describe('unrenderableCharacters', () => {
-  it('finds nothing in text the embedded font covers', () => {
-    expect(unrenderableCharacters('Nguyen Muñoz Łukasz Ελλάς Привет')).toEqual([]);
+  it('finds nothing in the scripts the embedded font covers', () => {
+    expect(unrenderableCharacters('Nguyễn Muñoz Łukasz Đặng Şahin Ελλάς Привет')).toEqual([]);
   });
 
   it('names characters no available font can draw, once each and in order', () => {

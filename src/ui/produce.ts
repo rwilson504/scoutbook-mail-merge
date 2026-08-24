@@ -1,0 +1,80 @@
+import type { MemberRecord } from '../core/model/member-record.js';
+import type { LayoutWarning } from '../core/ooxml/layout/types.js';
+import type { TemplateInspection } from '../adapters/docx/inspect-template.js';
+import { memberFilenames } from '../core/summary/filenames.js';
+
+export const DOCX_MIME =
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+export const PDF_MIME = 'application/pdf';
+export const ZIP_MIME = 'application/zip';
+
+export type OutputFormat = 'word' | 'pdf' | 'both';
+export type Granularity = 'combined' | 'per-member';
+
+export interface OutputFile {
+  readonly name: string;
+  readonly bytes: Uint8Array;
+  readonly mime: string;
+}
+
+/**
+ * The document libraries are imported here rather than at module scope so a leader who only wants
+ * a spreadsheet never downloads them — pdf-lib alone is most of the application's weight.
+ */
+export async function inspectTemplateLazily(bytes: Uint8Array): Promise<TemplateInspection> {
+  const { inspectTemplate } = await import('../adapters/docx/inspect-template.js');
+  return inspectTemplate(bytes);
+}
+
+export async function inspectForPdfLazily(bytes: Uint8Array): Promise<readonly LayoutWarning[]> {
+  const { inspectForPdf } = await import('../adapters/pdf/docx-to-pdf.js');
+  return inspectForPdf(bytes);
+}
+
+export async function produceOutput(
+  inspection: TemplateInspection,
+  members: readonly MemberRecord[],
+  format: OutputFormat,
+  granularity: Granularity,
+): Promise<OutputFile> {
+  const wantsWord = format === 'word' || format === 'both';
+  const wantsPdf = format === 'pdf' || format === 'both';
+
+  const { mergeCombined, mergeOne } = await import('../adapters/docx/merge-docx.js');
+  const toPdf = wantsPdf ? (await import('../adapters/pdf/docx-to-pdf.js')).docxToPdf : undefined;
+
+  if (granularity === 'combined' && format !== 'both') {
+    const docx = await mergeCombined(inspection, members);
+
+    return wantsPdf
+      ? { name: 'merged.pdf', bytes: (await toPdf!(docx)).bytes, mime: PDF_MIME }
+      : { name: 'merged.docx', bytes: docx, mime: DOCX_MIME };
+  }
+
+  const files: OutputFile[] = [];
+
+  if (granularity === 'combined') {
+    const docx = await mergeCombined(inspection, members);
+    files.push({ name: 'merged.docx', bytes: docx, mime: DOCX_MIME });
+    files.push({ name: 'merged.pdf', bytes: (await toPdf!(docx)).bytes, mime: PDF_MIME });
+  } else {
+    const docxNames = memberFilenames(members, 'docx');
+    const pdfNames = memberFilenames(members, 'pdf');
+
+    for (const [index, member] of members.entries()) {
+      const docx = await mergeOne(inspection, member);
+      if (wantsWord) files.push({ name: docxNames[index]!, bytes: docx, mime: DOCX_MIME });
+      if (wantsPdf) {
+        files.push({ name: pdfNames[index]!, bytes: (await toPdf!(docx)).bytes, mime: PDF_MIME });
+      }
+    }
+  }
+
+  const { buildArchive } = await import('../adapters/archive/zip.js');
+
+  return {
+    name: 'merged-documents.zip',
+    bytes: buildArchive(files.map(({ name, bytes }) => ({ name, bytes }))),
+    mime: ZIP_MIME,
+  };
+}
