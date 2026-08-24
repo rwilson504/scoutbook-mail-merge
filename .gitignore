@@ -23,6 +23,12 @@ dist/
 build/
 *.tsbuildinfo
 
+# Playwright — traces and screenshots can capture fixture data on screen
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+
 # Environment / secrets
 .env
 .env.*

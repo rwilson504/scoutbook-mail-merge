@@ -26,6 +26,9 @@ import type { SourceReport } from '../core/model/source-report.js';
 import { SourceReportError } from '../core/model/source-report.js';
 import { ChooseTemplate } from './steps/ChooseTemplate.js';
 import { FilterMembers } from './steps/FilterMembers.js';
+import { Preferences } from './steps/Preferences.js';
+import { createPreferenceStore } from '../adapters/preferences/storage.js';
+import type { StoredFormat } from '../adapters/preferences/schema.js';
 import {
   describeFlag,
   describePartial,
@@ -43,6 +46,21 @@ function download(bytes: Uint8Array, name: string, type: string): void {
   URL.revokeObjectURL(url);
 }
 
+const preferenceStore = createPreferenceStore();
+
+function formatFromStored(formats: readonly StoredFormat[]): OutputFormat {
+  const word = formats.includes('docx');
+  const pdf = formats.includes('pdf');
+
+  if (word && pdf) return 'both';
+  return pdf ? 'pdf' : 'word';
+}
+
+function formatToStored(format: OutputFormat): StoredFormat[] {
+  if (format === 'both') return ['xlsx', 'docx', 'pdf'];
+  return format === 'pdf' ? ['xlsx', 'pdf'] : ['xlsx', 'docx'];
+}
+
 export function App() {
   const [report, setReport] = useState<SourceReport | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -55,6 +73,33 @@ export function App() {
   const [format, setFormat] = useState<OutputFormat>('word');
   const [filter, setFilter] = useState<MemberFilter>(NO_FILTER);
   const [columns, setColumns] = useState<ColumnId[] | null>(null);
+  const [stored, setStored] = useState(() => preferenceStore.read() !== null);
+
+  // Only the leader's own choices are restored; nothing here came from a report (FR-028).
+  useEffect(() => {
+    const saved = preferenceStore.read();
+    if (!saved) return;
+
+    setFormat(formatFromStored(saved.formats));
+    setGranularity(saved.granularity);
+    if (saved.includedColumns.length > 0) setColumns(saved.includedColumns as ColumnId[]);
+  }, []);
+
+  const onRemember = useCallback(() => {
+    preferenceStore.write({
+      schemaVersion: 1,
+      formats: formatToStored(format),
+      granularity,
+      lastTemplateId: null,
+      includedColumns: (columns ?? []).filter((id) => !id.startsWith('passthrough:')),
+    });
+    setStored(preferenceStore.read() !== null);
+  }, [format, granularity, columns]);
+
+  const onClearPreferences = useCallback(() => {
+    preferenceStore.clear();
+    setStored(false);
+  }, []);
   const [pdfWarnings, setPdfWarnings] = useState<readonly LayoutWarning[]>([]);
   const [busy, setBusy] = useState(false);
 
@@ -440,6 +485,13 @@ export function App() {
               </section>
             </>
           )}
+
+          <Preferences
+            available={preferenceStore.available}
+            stored={stored}
+            onRemember={onRemember}
+            onClear={onClearPreferences}
+          />
         </>
       )}
     </main>

@@ -1,5 +1,6 @@
 import { strFromU8, unzipSync } from 'fflate';
 import { parseLayout } from '../../core/ooxml/layout/index.js';
+import { resolveDocumentFonts } from '../../core/ooxml/layout/resolve-fonts.js';
 import type { LayoutWarning } from '../../core/ooxml/layout/types.js';
 import { renderPdf, type RenderOptions } from './render-pdf.js';
 
@@ -41,6 +42,5 @@ export async function inspectForPdf(docx: Uint8Array): Promise<readonly LayoutWa
     ...(numberingXml === undefined ? {} : { numberingXml }),
   });
 
-  const { resolveDocumentFonts } = await import('../../core/ooxml/layout/resolve-fonts.js');
   return resolveDocumentFonts(layout).document.warnings;
 }

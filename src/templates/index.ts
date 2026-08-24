@@ -28,3 +28,17 @@ export function startersForReportType(reportTypeId: string | null): StarterTempl
 export function findStarter(id: string): StarterTemplate | undefined {
   return STARTER_TEMPLATES.find((t) => t.id === id);
 }
+
+/**
+ * A remembered starter id may name a template a later build no longer ships, so it is dropped in
+ * favour of the first one that suits the report rather than leaving nothing selected (FR-030).
+ */
+export function resolveStarter(
+  id: string | null,
+  reportTypeId: string | null,
+): StarterTemplate | undefined {
+  const suitable = startersForReportType(reportTypeId);
+  const remembered = id === null ? undefined : suitable.find((t) => t.id === id);
+
+  return remembered ?? suitable[0];
+}

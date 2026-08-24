@@ -1,0 +1,76 @@
+import { expect, test } from '@playwright/test';
+import {
+  dumpLocalStorage,
+  fixtureValues,
+  loadFixture,
+  PREFERENCES_KEY,
+} from './helpers.js';
+
+const ALLOWED_KEYS = [
+  'schemaVersion',
+  'formats',
+  'granularity',
+  'lastTemplateId',
+  'includedColumns',
+];
+
+test.describe('nothing from a loaded report reaches the device (SC-014, FR-029)', () => {
+  test('a full run stores no key but the documented one', async ({ page }) => {
+    await loadFixture(page);
+    await page.getByRole('button', { name: 'Download spreadsheet' }).click();
+    await page.getByRole('button', { name: 'Remember these choices' }).click();
+
+    const stored = await dumpLocalStorage(page);
+
+    expect(Object.keys(stored)).toEqual([PREFERENCES_KEY]);
+  });
+
+  test('the stored object carries only allowlisted keys', async ({ page }) => {
+    await loadFixture(page);
+    await page.getByRole('button', { name: 'Remember these choices' }).click();
+
+    const stored = await dumpLocalStorage(page);
+    const parsed = JSON.parse(stored[PREFERENCES_KEY]!);
+
+    expect(Object.keys(parsed).sort()).toEqual([...ALLOWED_KEYS].sort());
+  });
+
+  test('no value from the fixture appears anywhere in storage', async ({ page }) => {
+    await loadFixture(page);
+    await page.getByRole('button', { name: 'Remember these choices' }).click();
+
+    const everything = JSON.stringify(await dumpLocalStorage(page));
+    const leaked = fixtureValues().filter((value) => everything.includes(value));
+
+    expect(leaked).toEqual([]);
+  });
+
+  test('a reload discards every loaded member (FR-023)', async ({ page }) => {
+    await loadFixture(page);
+    await page.reload();
+
+    await expect(page.getByRole('heading', { name: /What was found/ })).toBeHidden();
+    await expect(page.getByRole('heading', { name: /Choose your report/ })).toBeVisible();
+  });
+
+  test('clearing preferences removes the key entirely (FR-033)', async ({ page }) => {
+    await loadFixture(page);
+    await page.getByRole('button', { name: 'Remember these choices' }).click();
+    await page.getByRole('button', { name: 'Forget my choices' }).click();
+
+    expect(await dumpLocalStorage(page)).toEqual({});
+  });
+
+  test('preferences are described as a convenience, not saved work (FR-032)', async ({ page }) => {
+    await loadFixture(page);
+
+    await expect(page.getByText(/conveniences, not saved work/i)).toBeVisible();
+    await expect(page.getByText(/disappear whenever you clear your browser data/i)).toBeVisible();
+  });
+
+  test('nothing is written merely by loading a report (contract rule 5)', async ({ page }) => {
+    await loadFixture(page);
+
+    expect(await dumpLocalStorage(page)).toEqual({});
+  });
+});

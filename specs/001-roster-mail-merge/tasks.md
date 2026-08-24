@@ -38,7 +38,7 @@ Single static project at repository root: `src/core/`, `src/adapters/`, `src/ui/
 - [X] T003 [P] Configure ESLint and Prettier in eslint.config.js and .prettierrc
 - [X] T004 [P] Add an import-boundary lint rule in eslint.config.js forbidding src/core/** from importing src/adapters/**, src/ui/**, or any third-party document library
 - [X] T005 [P] Configure Vitest in vitest.config.ts to run tests/unit and tests/fixtures
-- [ ] T006 [P] Configure Playwright in playwright.config.ts to serve the production base path
+- [X] T006 [P] Configure Playwright in playwright.config.ts to serve the production base path
 - [X] T007 [P] Add public/.nojekyll and confirm .gitignore excludes generated .xlsx, .docx, .pdf, and .zip output
 - [X] T008 [P] Add GitHub Pages build-and-deploy workflow in .github/workflows/deploy.yml
 - [ ] T009 [P] Create de-identified fixture samples/purchase-order.sample.csv with the real column set (First Name, Last Name, Den Type, Den Number, Quantity, SKU, Item Type, Price, Item Name, Date Earned), covering multi-item scouts, a quantity greater than 1, two scouts sharing a name in one den, and messy casing and date formats
@@ -201,14 +201,14 @@ data and without depending on storage being available.
 **Independent Test**: Complete a run, reopen the app, and confirm previous choices are pre-selected;
 then clear device storage and confirm a full run still completes on defaults.
 
-- [ ] T088 [P] [US5] Define the StoredPreferences schema and validator per contracts/preferences-storage.md in src/adapters/preferences/schema.ts
-- [ ] T089 [US5] Implement storage availability detection by trial write, with try/catch on every read and write, in src/adapters/preferences/storage.ts
-- [ ] T090 [US5] Hydrate output selection from preferences, discarding the whole object on any validation failure, in src/ui/wizard/
-- [ ] T091 [US5] Fall back to the default template when a stored starter id no longer resolves, in src/templates/index.ts
-- [ ] T092 [US5] Add the clear-preferences control and convenience-only wording in src/ui/steps/Preferences.tsx
-- [ ] T093 [P] [US5] Add preferences unit tests for schema rejection, stale ids, and throwing storage in tests/unit/preferences.test.ts
-- [ ] T094 [P] [US5] Add the Playwright storage allowlist and fixture-value scan test in tests/e2e/privacy.spec.ts
-- [ ] T095 [P] [US5] Add the Playwright storage-blocked full-run test in tests/e2e/storage-blocked.spec.ts
+- [X] T088 [P] [US5] Define the StoredPreferences schema and validator per contracts/preferences-storage.md in src/adapters/preferences/schema.ts
+- [X] T089 [US5] Implement storage availability detection by trial write, with try/catch on every read and write, in src/adapters/preferences/storage.ts
+- [X] T090 [US5] Hydrate output selection from preferences, discarding the whole object on any validation failure, in src/ui/wizard/
+- [X] T091 [US5] Fall back to the default template when a stored starter id no longer resolves, in src/templates/index.ts
+- [X] T092 [US5] Add the clear-preferences control and convenience-only wording in src/ui/steps/Preferences.tsx
+- [X] T093 [P] [US5] Add preferences unit tests for schema rejection, stale ids, and throwing storage in tests/unit/preferences.test.ts
+- [X] T094 [P] [US5] Add the Playwright storage allowlist and fixture-value scan test in tests/e2e/privacy.spec.ts
+- [X] T095 [P] [US5] Add the Playwright storage-blocked full-run test in tests/e2e/storage-blocked.spec.ts
 
 **Checkpoint**: All five user stories independently functional
 
@@ -311,6 +311,7 @@ Task: "Implement mailing-address block assembly in src/core/normalize/address.ts
   the UI depends on it — a wrong assumption here surfaces as templates that merge to blank.
 - **T035, T037, T066, T076 (determinism)** will fail at library defaults. Treat a determinism failure
   as a real defect, not a flaky test.
+
 
 
 
