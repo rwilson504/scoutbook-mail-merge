@@ -28,6 +28,11 @@ workbook, and merge against a Word template to produce DOCX and PDF. Interface: 
 - Q: Should the app write to browser storage as soon as someone opens it, or wait until they change
   one of the remembered choices? → A: Write only when the leader changes a remembered choice, so
   opening the app or loading a report leaves nothing behind.
+- Q: Does "local-first" mean the app must keep working with the network switched off, or only that
+  no report data is ever transmitted? → A: Only that nothing is transmitted. Leaders use the tool in
+  a browser and are assumed to be online; offline operation was never a goal. The requirement is
+  that every asset loads from the app's own origin and no report data leaves the device — verified
+  by intercepting outbound requests, not by disabling the network (FR-025, SC-007, Constitution V).
 
 ### Session 2026-08-24
 
@@ -484,7 +489,9 @@ on defaults.
   MUST discard all loaded member data.
 - **FR-024**: The app MUST NOT display member field values in error or diagnostic messages; it MUST
   identify problem records by row position instead.
-- **FR-025**: The app MUST function with network access disabled after it has been loaded.
+- **FR-025**: The app MUST NOT depend on any third-party or remote service at runtime, and MUST load
+  every asset it needs from its own origin. The app is used in a browser and is NOT required to keep
+  working with the network switched off.
 
 **Interface and device support**
 
@@ -570,8 +577,9 @@ on defaults.
   output file is produced.
 - **SC-006**: Zero report field values appear in any error message, diagnostic output, or produced
   artifact other than the intended merge output.
-- **SC-007**: Zero network requests carrying report content occur during a complete run, verifiable by
-  running the app with network access disabled.
+- **SC-007**: Zero network requests to any origin other than the app's own occur during a complete
+  run, verifiable by an interceptor that aborts and records every outbound request during a full
+  merge.
 - **SC-008**: 90% of leaders complete a full merge to PDF on their first attempt without needing to
   correct their template or re-select their file.
 - **SC-009**: 100% of template formatting features outside the supported PDF set are named to the

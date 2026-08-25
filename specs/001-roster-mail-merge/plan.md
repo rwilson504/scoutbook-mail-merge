@@ -53,7 +53,7 @@ existing custom domain
 **Performance Goals**: 500 members, all formats, under 60 seconds on a typical laptop (SC-003);
 several thousand rows shows progress rather than appearing frozen
 
-**Constraints**: No backend and no third-party runtime service; must work offline after load
+**Constraints**: No backend and no third-party runtime service; every asset loads from the app's own origin
 (FR-025); must work when storage is blocked (FR-031); byte-identical output across runs (FR-011);
 no report field values in any message or in storage (FR-024, FR-029); font subsetting stays off,
 which trades roughly 1 MB per PDF for output that actually renders (research.md R13)
@@ -71,7 +71,7 @@ clauses across FR-001–FR-034, 14 success criteria, one report type in v1 with 
 | II. Spec-Driven Development | spec, plan, tasks precede code | PASS | **PASS** — no implementation code written by this command |
 | III. Deterministic, Testable Transformations | Pure core, separable from I/O; fixture-backed rules; identical output per run | PASS | **PASS** — `core/` is I/O-free with libraries behind adapters; determinism is an explicit test, and R7/R9 name the timestamp traps that would otherwise fail it silently |
 | IV. One Canonical Record Model | All formats derive from one model; writers never re-parse | PASS | **PASS** — writers consume `MemberRecord[]` only; the PDF renderer consumes the merged DOCX produced from that model rather than re-deriving anything from the source report |
-| V. Local-First and Offline by Default | No roster data transmitted; core path works offline | PASS | **PASS with a named risk** — no runtime call ever leaves the origin, and a Playwright interceptor fails the run on any outbound request. But the Carlito bytes are `fetch`ed from the app's own origin the first time a PDF is produced, so a leader who loads the app, goes offline, and only then asks for a PDF may find the font unavailable. Closed by T127 |
+| V. Local-First Processing | No roster data transmitted; every asset loads from the app's own origin | PASS | **PASS** — no runtime call ever leaves the origin, proven by a Playwright interceptor that aborts and records any outbound request during a full merge. The 2026-08-25 clarification confirmed offline operation was never a goal, so the earlier "named risk" about fetching fonts at PDF time no longer applies |
 
 **Additional constitution constraints checked**
 

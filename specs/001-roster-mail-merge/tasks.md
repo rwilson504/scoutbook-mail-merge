@@ -216,7 +216,7 @@ then clear device storage and confirm a full run still completes on defaults.
 
 ## Phase 8: Polish & Cross-Cutting Concerns
 
-- [ ] T096 [P] Add the Playwright offline run with an outbound-request interceptor that fails on any request, in tests/e2e/offline.spec.ts
+- [X] T096 [P] Add the Playwright run with an outbound-request interceptor that aborts and records any request to an origin other than the app's own, in tests/e2e/offline.spec.ts. Offline operation is deliberately not tested — the 2026-08-25 clarification established the guarantee is that nothing is transmitted, not that the app runs with the network switched off
 - [ ] T097 Implement the phone-width guidance screen in src/ui/DeviceGuard.tsx
 - [ ] T098 [P] Add desktop, tablet, and phone viewport tests in tests/e2e/viewport.spec.ts
 - [ ] T099 Add progress reporting for reports of several thousand rows in src/ui/steps/LoadReport.tsx

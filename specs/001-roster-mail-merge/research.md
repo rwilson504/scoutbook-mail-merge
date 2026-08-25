@@ -348,22 +348,31 @@ cards with visibly different type sizes on one sheet, and still eventually fails
 
 ---
 
-## R15. Font availability with the network disabled
+## R15. Font availability with the network disabled — SUPERSEDED 2026-08-25
 
-**Decision**: The Carlito bytes must be present without a network round trip at PDF time — inline
-them into the bundle or precache them at load — rather than `fetch`ed lazily on first use.
+**Superseded by the 2026-08-25 clarification**: offline operation was never a goal. The guarantee is
+that no report data is transmitted, not that the app keeps working with the network switched off, so
+the premise of this entry is wrong. Kept as a record of the reasoning rather than deleted.
 
-**Rationale**: FR-025 and SC-007 promise the app works after the network is disabled, and SC-007 is
-verified by a Playwright run that fails on *any* outbound request. A lazy same-origin `fetch` is
-still a request: a leader who loads the app, disconnects, and only then asks for a PDF can hit a
-failed font load, and the offline test will correctly flag it. The laziness was worth having — 2.6 MB
-of font should not load for someone who only wants a spreadsheet — so the fix is to keep the cost off
-the critical path without making it depend on the network being up.
+The lazy same-origin font `fetch` this entry argued against is acceptable: a same-origin asset
+request carries no report content and does not breach FR-025 or SC-007 as they now read. SC-007 is
+verified by an interceptor that aborts and records any request to a **foreign** origin, which a
+same-origin font load does not trip.
 
-**Alternatives considered**: Leaving the lazy fetch and narrowing the offline test to ignore
-same-origin asset requests — that weakens the guarantee to match the implementation rather than the
-other way round, and the leader still gets a failure. A service worker — more machinery than a
-static single-page app needs, and it introduces its own update-and-staleness problems.
+**Original decision (no longer binding)**: The Carlito bytes must be present without a network round
+trip at PDF time — inline them into the bundle or precache them at load — rather than `fetch`ed
+lazily on first use.
+
+**Original rationale**: FR-025 and SC-007 promised the app works after the network is disabled, and
+SC-007 was verified by a Playwright run that failed on *any* outbound request. A lazy same-origin
+`fetch` is still a request: a leader who loads the app, disconnects, and only then asks for a PDF can
+hit a failed font load. The laziness was worth having — 2.6 MB of font should not load for someone
+who only wants a spreadsheet — so the fix was to keep the cost off the critical path without making
+it depend on the network being up.
+
+**What this cost us**: T127 implemented the precache on that premise, so every visitor now downloads
+2.6 MB of font at idle whether or not they produce a PDF. Whether to keep it is a bandwidth question
+now, not a correctness one.
 
 ---
 

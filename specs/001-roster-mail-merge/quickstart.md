@@ -117,20 +117,22 @@ Runs the same fixture twice and asserts byte-identical `.xlsx`, `.docx`, `.pdf`,
 If this fails, suspect ZIP entry timestamps or PDF creation dates first — see
 [research.md](./research.md) R7 and R9. It will fail with default library settings.
 
-## Scenario 8 — Privacy and offline (FR-022, FR-025, SC-007, SC-014)
+## Scenario 8 — Privacy (FR-022, FR-025, SC-007, SC-014)
 
 ```powershell
-npm run test:e2e -- privacy
+npm run test:e2e -- privacy offline
 ```
 
-1. Complete a run with the browser offline after load. **Expect**: full success.
-2. A request interceptor fails the test on **any** outbound request during the run.
-3. Dump `localStorage`. **Expect**: only the preferences key, only allowlisted fields, and no value
+1. Complete a full run — report, template, PDF — with an interceptor that aborts and records every
+   request to an origin other than the app's own. **Expect**: the run succeeds and nothing was
+   recorded.
+2. Dump `localStorage`. **Expect**: only the preferences key, only allowlisted fields, and no value
    that appears anywhere in the fixture file — see
    [contracts/preferences-storage.md](./contracts/preferences-storage.md).
-4. Load the app, go offline, and *then* request a PDF for the first time. **Expect**: the PDF is
-   produced. This is the ordering that catches a font fetched lazily at PDF time rather than present
-   at load — see [research.md](./research.md) R15.
+
+Offline operation is deliberately **not** tested: the 2026-08-25 clarification established that the
+guarantee is that nothing is transmitted, not that the app runs with the network switched off. See
+[research.md](./research.md) R15, which is superseded.
 
 ## Scenario 9 — Preferences (US5)
 
