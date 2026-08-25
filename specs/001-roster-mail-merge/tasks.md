@@ -336,6 +336,18 @@ tasks, take the maximum ID across **every** task line, not the highest ID near t
 - [X] T128 Drop the "Saved on this device." saved-work framing and move the convenience wording up front alongside the FR-028a notice, in src/ui/steps/Preferences.tsx per FR-032 (partial)
 - [X] T129 Offer only the fields actually missing in the manual-mapping control instead of the hardcoded firstName/lastName/subgroup/itemName list, in src/ui/App.tsx per FR-002b (partial)
 
+## Phase 10: Convergence
+
+Appended after assessing the codebase against spec.md, plan.md, and the constitution once Phase 9
+was complete. Gaps already tracked as unchecked Phase 8 tasks are deliberately not repeated here:
+FR-027 phone guidance is T097, FR-026 viewport tests are T098, SC-003 scale is T105, and the
+FR-022/FR-025 offline request interceptor is T096.
+
+- [X] T130 CRITICAL — Ignore generated artifacts by extension so a real merge run cannot be committed: `git check-ignore` currently reports merged.pdf, members.xlsx, merged.docx, merged-documents.zip, and per-member files such as Smith_John.docx as committable, and an out.pdf was present in the repo root. Add root-level `*.pdf`, `*.xlsx`, `*.docx`, `*.zip` rules with negations for any tracked fixture, then re-run `git check-ignore` on each of those names to prove it, in .gitignore per Constitution I (contradicts)
+- [ ] T131 Publish which Word formatting features are supported in PDF output — the code enumerates only the inverse (UNSUPPORTED_BLOCKS, UNSUPPORTED_IN_RUN, UNSUPPORTED_IN_PARAGRAPH) and nothing states the supported set — and link it from the template step, in src/core/ooxml/layout/ and the UI per FR-016a (missing)
+- [ ] T132 Reconcile the browser-storage notice with the storage-blocked case: App.tsx states the app keeps choices in browser storage while Preferences.tsx simultaneously says the browser will not let it remember anything. FR-028a is written unconditionally, so settle the wording in the spec via `/speckit-clarify` before changing the components, in src/ui/App.tsx and src/ui/steps/Preferences.tsx per FR-028a, FR-032 (contradicts)
+- [ ] T133 Assert that no control ever offers to store a report, template, or produced document — behaviour satisfies this today but nothing guards it — by scanning the rendered wizard for storage affordances, in tests/e2e/privacy.spec.ts per FR-034 (partial)
+
 
 
 

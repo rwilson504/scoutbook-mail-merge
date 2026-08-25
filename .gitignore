@@ -4,6 +4,14 @@
 *.local.csv
 samples/*.real.csv
 
+# Merged output lands wherever the browser drops it, which is usually the repo root, so ignore
+# these by extension rather than by name (T130, Constitution I). Templates and fixtures are built
+# in code, not committed, so nothing legitimate is caught. Add a negation if that ever changes.
+*.pdf
+*.xlsx
+*.docx
+*.zip
+
 # Local working notes — not for a public repo
 SESSION_LOG.md
 
