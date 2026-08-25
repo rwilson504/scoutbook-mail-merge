@@ -43,7 +43,7 @@ by default, written only when the leader changes a remembered choice, and announ
 database, no server-side storage, no report data persisted.
 
 **Testing**: Vitest 4.1.10 (unit and fixture, including determinism); Playwright ^1.62.1 (browser:
-privacy, offline, storage-blocked, viewport, produce)
+privacy, network, storage-blocked, viewport, produce)
 
 **Target Platform**: Static site on GitHub Pages, served from `/scoutbook-mail-merge/` under an
 existing custom domain
@@ -131,7 +131,7 @@ src/
 tests/
 ├── unit/                     # normalization, grouping, identification, mapping
 ├── fixtures/                 # determinism, merge-field variants, end-to-end core
-└── e2e/                      # Playwright: privacy, offline, storage-blocked, viewport
+└── e2e/                      # Playwright: privacy, network, storage-blocked, viewport
 
 samples/                      # de-identified sample exports and fixture templates
 ```

@@ -7,7 +7,7 @@
 
 **Tests**: Test tasks are included and are **not optional here**. Constitution Principle III requires
 every normalization rule to have a fixture-backed test, and Principles I and V require the privacy and
-offline properties to be verified mechanically rather than asserted.
+local-processing properties to be verified mechanically rather than asserted.
 
 **Organization**: Tasks are grouped by user story so each can be implemented and tested independently.
 
@@ -216,7 +216,7 @@ then clear device storage and confirm a full run still completes on defaults.
 
 ## Phase 8: Polish & Cross-Cutting Concerns
 
-- [X] T096 [P] Add the Playwright run with an outbound-request interceptor that aborts and records any request to an origin other than the app's own, in tests/e2e/offline.spec.ts. Offline operation is deliberately not tested — the 2026-08-25 clarification established the guarantee is that nothing is transmitted, not that the app runs with the network switched off
+- [X] T096 [P] Add the Playwright run with an outbound-request interceptor that aborts and records any request to an origin other than the app's own, in tests/e2e/network.spec.ts. Offline operation is deliberately not tested — the 2026-08-25 clarification established the guarantee is that nothing is transmitted, not that the app runs with the network switched off
 - [ ] T097 Implement the phone-width guidance screen in src/ui/DeviceGuard.tsx
 - [ ] T098 [P] Add desktop, tablet, and phone viewport tests in tests/e2e/viewport.spec.ts
 - [ ] T099 Add progress reporting for reports of several thousand rows in src/ui/steps/LoadReport.tsx
@@ -332,7 +332,7 @@ tasks, take the maximum ID across **every** task line, not the highest ID near t
 - [X] T124 Persist preferences automatically whenever an allowlisted choice changes and remove the opt-in button, writing nothing on load or on output, in src/ui/steps/Preferences.tsx and src/ui/App.tsx per FR-028 (contradicts)
 - [X] T125 Add the browser-storage notice above the first step, visible without scrolling and with no way to dismiss it, in src/ui/App.tsx per FR-028a (missing)
 - [X] T126 Update the preference e2e specs for the default-on model, replacing the "Remember these choices" interactions while keeping the allowlist scan and the nothing-written-on-load assertion, in tests/e2e/privacy.spec.ts and tests/e2e/storage-blocked.spec.ts per FR-028 (partial)
-- [X] T127 Make the Carlito load survive a disabled network after first load — inline the font bytes or precache them rather than fetching at PDF time — in src/adapters/pdf/load-fonts.ts per FR-025, SC-007 (partial)
+- [X] T127 SUPERSEDED 2026-08-25 — precached the Carlito bytes so a PDF could be produced after the network was disabled, per FR-025 and SC-007 as they then read. Reverted to the lazy same-origin fetch when the clarification established offline operation was never a goal, since the precache cost every visitor 2.6 MB to satisfy a requirement that no longer exists. src/adapters/pdf/load-fonts.ts, src/main.tsx
 - [X] T128 Drop the "Saved on this device." saved-work framing and move the convenience wording up front alongside the FR-028a notice, in src/ui/steps/Preferences.tsx per FR-032 (partial)
 - [X] T129 Offer only the fields actually missing in the manual-mapping control instead of the hardcoded firstName/lastName/subgroup/itemName list, in src/ui/App.tsx per FR-002b (partial)
 
@@ -341,7 +341,7 @@ tasks, take the maximum ID across **every** task line, not the highest ID near t
 Appended after assessing the codebase against spec.md, plan.md, and the constitution once Phase 9
 was complete. Gaps already tracked as unchecked Phase 8 tasks are deliberately not repeated here:
 FR-027 phone guidance is T097, FR-026 viewport tests are T098, SC-003 scale is T105, and the
-FR-022/FR-025 offline request interceptor is T096.
+FR-022/FR-025 outbound-request interceptor is T096.
 
 - [X] T130 CRITICAL — Ignore generated artifacts by extension so a real merge run cannot be committed: `git check-ignore` currently reports merged.pdf, members.xlsx, merged.docx, merged-documents.zip, and per-member files such as Smith_John.docx as committable, and an out.pdf was present in the repo root. Add root-level `*.pdf`, `*.xlsx`, `*.docx`, `*.zip` rules with negations for any tracked fixture, then re-run `git check-ignore` on each of those names to prove it, in .gitignore per Constitution I (contradicts)
 - [ ] T131 Publish which Word formatting features are supported in PDF output — the code enumerates only the inverse (UNSUPPORTED_BLOCKS, UNSUPPORTED_IN_RUN, UNSUPPORTED_IN_PARAGRAPH) and nothing states the supported set — and link it from the template step, in src/core/ooxml/layout/ and the UI per FR-016a (missing)

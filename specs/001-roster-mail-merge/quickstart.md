@@ -120,7 +120,7 @@ If this fails, suspect ZIP entry timestamps or PDF creation dates first — see
 ## Scenario 8 — Privacy (FR-022, FR-025, SC-007, SC-014)
 
 ```powershell
-npm run test:e2e -- privacy offline
+npm run test:e2e -- privacy network
 ```
 
 1. Complete a full run — report, template, PDF — with an interceptor that aborts and records every
