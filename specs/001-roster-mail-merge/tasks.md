@@ -345,9 +345,14 @@ FR-022/FR-025 outbound-request interceptor is T096.
 
 - [X] T130 CRITICAL — Ignore generated artifacts by extension so a real merge run cannot be committed: `git check-ignore` currently reports merged.pdf, members.xlsx, merged.docx, merged-documents.zip, and per-member files such as Smith_John.docx as committable, and an out.pdf was present in the repo root. Add root-level `*.pdf`, `*.xlsx`, `*.docx`, `*.zip` rules with negations for any tracked fixture, then re-run `git check-ignore` on each of those names to prove it, in .gitignore per Constitution I (contradicts)
 - [X] T131 Publish which Word formatting features are supported in PDF output — the code enumerates only the inverse (UNSUPPORTED_BLOCKS, UNSUPPORTED_IN_RUN, UNSUPPORTED_IN_PARAGRAPH) and nothing states the supported set — and link it from the template step, in src/core/ooxml/layout/ and the UI per FR-016a (missing)
-- [ ] T132 Reconcile the browser-storage notice with the storage-blocked case: App.tsx states the app keeps choices in browser storage while Preferences.tsx simultaneously says the browser will not let it remember anything. FR-028a is written unconditionally, so settle the wording in the spec via `/speckit-clarify` before changing the components, in src/ui/App.tsx and src/ui/steps/Preferences.tsx per FR-028a, FR-032 (contradicts)
-- [ ] T133 Assert that no control ever offers to store a report, template, or produced document — behaviour satisfies this today but nothing guards it — by scanning the rendered wizard for storage affordances, in tests/e2e/privacy.spec.ts per FR-034 (partial)
+- [X] T132 Reconcile the browser-storage notice with the storage-blocked case: App.tsx states the app keeps choices in browser storage while Preferences.tsx simultaneously says the browser will not let it remember anything. FR-028a is written unconditionally, so settle the wording in the spec via `/speckit-clarify` before changing the components, in src/ui/App.tsx and src/ui/steps/Preferences.tsx per FR-028a, FR-032 (contradicts)
+- [X] T133 Assert that no control ever offers to store a report, template, or produced document — behaviour satisfies this today but nothing guards it — by scanning the rendered wizard for storage affordances, in tests/e2e/privacy.spec.ts per FR-034 (partial)
 
+## Phase 11: Convergence
 
+Appended after the 2026-08-25 clarification added FR-024a. Everything else that session touched is
+already tracked or satisfied: FR-025 and SC-007 pass under their new wording via
+tests/e2e/network.spec.ts, FR-028a is T132, FR-034 is T133, FR-016a was T131.
 
+- [X] T134 Tell the leader when part of the app failed to download rather than blaming their file — an interrupted connection currently reports "That file could not be read as a Word document" — by distinguishing a chunk-load failure from an unreadable file in both adapter catch blocks, in src/ui/App.tsx and src/ui/messages.ts per FR-024a (missing)
 

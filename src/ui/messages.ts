@@ -55,3 +55,20 @@ export function describePartial(summary: RunSummary): string | null {
   if (summary.rejectedRows.length === 0) return null;
   return `${summary.rejectedRows.length} of ${summary.sourceRowCount} rows were skipped, so this output is partial.`;
 }
+
+/**
+ * A dynamic import that never arrived rejects with a fetch/import error rather than anything the
+ * leader's file caused, so blaming the file sends them hunting for a fault that is not there
+ * (FR-024a). Returns null when the failure is not a download, leaving the caller's own message.
+ */
+export function describeLoadFailure(error: unknown): string | null {
+  const message = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+  const failedToArrive =
+    /dynamically imported module|Importing a module script failed|Failed to fetch|NetworkError|ChunkLoadError/i.test(
+      message,
+    );
+
+  return failedToArrive
+    ? 'Part of the app could not be downloaded, so your connection may have dropped. Reload the page and try again — nothing you selected was sent anywhere.'
+    : null;
+}

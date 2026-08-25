@@ -53,6 +53,19 @@ test.describe('the whole workflow survives storage being refused (SC-013)', () =
     await expect(page.getByRole('button', { name: 'Forget my choices' })).toBeHidden();
   });
 
+  test('the up-front notice says nothing is stored, not that choices are kept (FR-028a)', async ({
+    page,
+  }) => {
+    await page.goto('.');
+
+    const notice = page.getByText(/will not let the app remember your choices/i);
+
+    await expect(notice).toBeVisible();
+    await expect(notice).toBeInViewport();
+    // The claim that would be false here must not appear at all.
+    await expect(page.getByText(/keeps your interface choices/i)).toHaveCount(0);
+  });
+
   test('the same members are found as with storage working', async ({ page }) => {
     await page.goto('.');
     await page.setInputFiles('input[type="file"]', FIXTURE_PATH);

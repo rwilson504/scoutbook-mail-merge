@@ -33,6 +33,7 @@ import { createPreferenceStore } from '../adapters/preferences/storage.js';
 import type { StoredFormat } from '../adapters/preferences/schema.js';
 import {
   describeFlag,
+  describeLoadFailure,
   describePartial,
   describeRejection,
   describeSourceError,
@@ -135,10 +136,12 @@ export function App() {
       .then((next) => {
         if (!cancelled) setInspection(next);
       })
-      .catch(() => {
+      .catch((e: unknown) => {
         if (!cancelled) {
           setInspection(null);
-          setTemplateError('That file could not be read as a Word document.');
+          setTemplateError(
+            describeLoadFailure(e) ?? 'That file could not be read as a Word document.',
+          );
         }
       });
 
@@ -274,12 +277,19 @@ export function App() {
       <h1>Scouting Report Mail Merge</h1>
 
       {/* Stated before any report is loaded, and not dismissible (FR-028a, FR-032). */}
-      <p className="storage-notice">
-        This app keeps your interface choices — output format, one document or one per member, the
-        starter template you used, and which spreadsheet columns you include — in this browser's
-        storage. They are conveniences, not saved work: they disappear when you clear your browser
-        data, and nothing from a report, template, or produced document is ever kept here.
-      </p>
+      {preferenceStore.available ? (
+        <p className="storage-notice">
+          This app keeps your interface choices — output format, one document or one per member, the
+          starter template you used, and which spreadsheet columns you include — in this browser's
+          storage. They are conveniences, not saved work: they disappear when you clear your browser
+          data, and nothing from a report, template, or produced document is ever kept here.
+        </p>
+      ) : (
+        <p className="storage-notice">
+          This browser will not let the app remember your choices, so nothing at all is stored here
+          and every visit starts from the defaults. Everything else works exactly the same.
+        </p>
+      )}
 
       <section>
         <h2>1. Choose your report</h2>

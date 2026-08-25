@@ -104,4 +104,22 @@ test.describe('nothing from a loaded report reaches the device (SC-014, FR-029)'
 
     expect(await dumpLocalStorage(page)).toEqual({});
   });
+
+  test('no control offers to store a report, template, or output (FR-034)', async ({ page }) => {
+    await loadFixture(page);
+
+    const controls = [
+      ...(await page.getByRole('button').allInnerTexts()),
+      ...(await page.getByRole('checkbox').allInnerTexts()),
+      ...(await page.locator('label, summary').allInnerTexts()),
+    ];
+
+    // Uploading and downloading move a file between the leader and the app; only an offer to KEEP
+    // one here would breach FR-034.
+    const offersToKeep = controls.filter((text) =>
+      /\b(save|store|keep|remember)\b.*\b(report|template|document|output|file|copy)\b/i.test(text),
+    );
+
+    expect(offersToKeep).toEqual([]);
+  });
 });
