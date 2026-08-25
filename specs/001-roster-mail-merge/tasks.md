@@ -224,7 +224,7 @@ then clear device storage and confirm a full run still completes on defaults.
 - [X] T101 [P] Add a Content-Security-Policy meta tag disallowing external connections in index.html. Present and carried through to dist/index.html by the build; tests/e2e/produce.spec.ts fails the run on any Content-Security-Policy console error, so a policy that broke the app would not pass silently
 - [ ] T102 [P] Update README.md with the workflow, supported reports, and template authoring pointers
 - [ ] T103 Review bundle size and lazy-load the docx and pdf adapters in src/ui/steps/Output.tsx
-- [ ] T104 [P] Run an accessibility pass over the wizard in src/ui/
+- [X] T104 [P] Run an accessibility pass over the wizard in src/ui/. Mechanical rather than by eye: tests/e2e/accessibility.spec.ts runs axe against WCAG 2.1 A and AA on the first screen, the fully loaded wizard, and the phone guidance screen, and adds a file-input labelling check and a keyboard-reachability check. Found and fixed one critical violation — the report CSV input had no label, so a screen reader announced it as nothing but "file upload button"
 - [ ] T105 Run the scale check of 500 members across all formats under 60 seconds
 - [ ] T106 Verify the production build at the deployed base path per quickstart.md Scenario 11
 - [ ] T107 Run all quickstart.md scenarios 1 through 11 and record results

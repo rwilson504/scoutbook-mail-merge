@@ -295,14 +295,17 @@ export function App() {
 
       <section>
         <h2>1. Choose your report</h2>
-        <input
-          type="file"
-          accept=".csv,text/csv"
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            if (file) void onSelectFile(file);
-          }}
-        />
+        <label>
+          Upload the CSV you downloaded from Scoutbook:{' '}
+          <input
+            type="file"
+            accept=".csv,text/csv"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) void onSelectFile(file);
+            }}
+          />
+        </label>
         {error && <p role="alert">{error}</p>}
       </section>
 
