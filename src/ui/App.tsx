@@ -27,6 +27,7 @@ import type { FieldId } from '../core/model/fields.js';
 import type { SourceReport } from '../core/model/source-report.js';
 import { SourceReportError } from '../core/model/source-report.js';
 import { ChooseTemplate } from './steps/ChooseTemplate.js';
+import { DeviceGuard } from './DeviceGuard.js';
 import { FilterMembers } from './steps/FilterMembers.js';
 import { Preferences } from './steps/Preferences.js';
 import { createPreferenceStore } from '../adapters/preferences/storage.js';
@@ -274,6 +275,7 @@ export function App() {
 
   return (
     <main className="app">
+      <DeviceGuard />
       <h1>Scouting Report Mail Merge</h1>
 
       {/* Stated before any report is loaded, and not dismissible (FR-028a, FR-032). */}

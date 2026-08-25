@@ -217,11 +217,11 @@ then clear device storage and confirm a full run still completes on defaults.
 ## Phase 8: Polish & Cross-Cutting Concerns
 
 - [X] T096 [P] Add the Playwright run with an outbound-request interceptor that aborts and records any request to an origin other than the app's own, in tests/e2e/network.spec.ts. Offline operation is deliberately not tested — the 2026-08-25 clarification established the guarantee is that nothing is transmitted, not that the app runs with the network switched off
-- [ ] T097 Implement the phone-width guidance screen in src/ui/DeviceGuard.tsx
-- [ ] T098 [P] Add desktop, tablet, and phone viewport tests in tests/e2e/viewport.spec.ts
+- [X] T097 Implement the phone-width guidance screen in src/ui/DeviceGuard.tsx
+- [X] T098 [P] Add desktop, tablet, and phone viewport tests in tests/e2e/viewport.spec.ts
 - [ ] T099 Add progress reporting for reports of several thousand rows in src/ui/steps/LoadReport.tsx
-- [ ] T100 [P] Verify every asset is base-relative and self-hosted, with zero external references in the build output
-- [ ] T101 [P] Add a Content-Security-Policy meta tag disallowing external connections in index.html
+- [X] T100 [P] Verify every asset is base-relative and self-hosted. Verified 2026-08-25: dist/index.html references only /scoutbook-mail-merge/assets/*, and the 40 http(s) strings in the bundle are XML namespace identifiers and documentation links inside library error messages — none are fetched. Guarded at runtime by the interceptor in tests/e2e/network.spec.ts, which runs against the built app at the deploy subpath
+- [X] T101 [P] Add a Content-Security-Policy meta tag disallowing external connections in index.html. Present and carried through to dist/index.html by the build; tests/e2e/produce.spec.ts fails the run on any Content-Security-Policy console error, so a policy that broke the app would not pass silently
 - [ ] T102 [P] Update README.md with the workflow, supported reports, and template authoring pointers
 - [ ] T103 Review bundle size and lazy-load the docx and pdf adapters in src/ui/steps/Output.tsx
 - [ ] T104 [P] Run an accessibility pass over the wizard in src/ui/

@@ -14,6 +14,26 @@ body {
   padding: 1.5rem;
 }
 
+/*
+ * The merge workflow needs a tablet or larger (FR-026). Below that the guard is the only thing
+ * shown, so a leader is never handed a layout they cannot finish (FR-027). 40rem sits above a
+ * phone in portrait and below a tablet in portrait, which is 48rem.
+ */
+.device-guard {
+  display: none;
+}
+
+@media (max-width: 39.999rem) {
+  .device-guard {
+    display: block;
+    padding: 1.5rem;
+  }
+
+  .app > :not(.device-guard) {
+    display: none;
+  }
+}
+
 section {
   margin-block: 2rem;
   padding-block-end: 1rem;
