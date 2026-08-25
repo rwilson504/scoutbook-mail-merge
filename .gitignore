@@ -43,3 +43,6 @@ build/
 Thumbs.db
 .idea/
 *.swp
+
+# Generated for manual testing; the app and its tests build this on demand
+/award-cards-starter.docx
