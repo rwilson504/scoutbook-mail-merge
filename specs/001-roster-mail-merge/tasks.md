@@ -41,7 +41,7 @@ Single static project at repository root: `src/core/`, `src/adapters/`, `src/ui/
 - [X] T006 [P] Configure Playwright in playwright.config.ts to serve the production base path
 - [X] T007 [P] Add public/.nojekyll and confirm .gitignore excludes generated .xlsx, .docx, .pdf, and .zip output
 - [X] T008 [P] Add GitHub Pages build-and-deploy workflow in .github/workflows/deploy.yml
-- [ ] T009 [P] Create de-identified fixture samples/purchase-order.sample.csv with the real column set (First Name, Last Name, Den Type, Den Number, Quantity, SKU, Item Type, Price, Item Name, Date Earned), covering multi-item scouts, a quantity greater than 1, two scouts sharing a name in one den, and messy casing and date formats
+- [X] T009 [P] Create de-identified fixture samples/purchase-order.sample.csv from a real Advancement Item Purchase Order export, de-identified by replacing first and last names only, keeping the site's actual column set (First Name, Last Name, Den Type, Den Number, Quantity, SKU, Item Type, Price, Item Name, Date Earned) and its real shapes: multi-item scouts and the lowercase den-type values the site emits. Shapes this export does not produce — quantity above one, mixed date formats, colliding names — are covered by inline unit fixtures and by T010, and MUST NOT be fabricated into this file
 - [ ] T010 [P] Create de-identified edge fixtures in samples/ for header-only, unreadable, renamed-address-column, colliding-names, and unrecognized-report cases
 - [X] T108 [P] Add .github/pull_request_template.md requiring the feature spec reference and a confirmation that no real roster data is in the diff (constitution "Development Workflow")
 
