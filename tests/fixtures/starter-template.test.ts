@@ -67,6 +67,30 @@ describe('starter templates', () => {
     expect(text).not.toContain('undefined');
   });
 
+  it('leaves no blank line between items, however many a scout earned (FR-013b)', async () => {
+    const { members } = runSample();
+    const chosen = members.slice(0, 8);
+
+    const inspection = await inspectTemplate(findStarter('purchase-order-award-card')!.build());
+    const xml = strFromU8(
+      unzipSync(await mergeCombined(inspection, chosen))['word/document.xml']!,
+    );
+
+    const rows = [...xml.matchAll(/<w:tr>[\s\S]*?<\/w:tr>/g)].map((row) => row[0]);
+    expect(rows).toHaveLength(chosen.length);
+
+    for (const [index, row] of rows.entries()) {
+      const itemCell = [...row.matchAll(/<w:tc>[\s\S]*?<\/w:tc>/g)].map((c) => c[0])[1]!;
+      const paragraphs = [...itemCell.matchAll(/<w:p>[\s\S]*?<\/w:p>|<w:p\/>/g)].map((p) =>
+        p[0].replace(/<[^>]+>/g, ''),
+      );
+
+      // Heading, one line per item, and the single closing-tag paragraph the layout forces.
+      expect(paragraphs).toHaveLength(chosen[index]!.items.length + 2);
+      expect(paragraphs.slice(0, -1).filter((t) => t === '')).toEqual([]);
+    }
+  });
+
   it('builds byte-identically every time (FR-011)', () => {
     const starter = findStarter('purchase-order-award-card')!;
     expect(Buffer.from(starter.build()).equals(Buffer.from(starter.build()))).toBe(true);

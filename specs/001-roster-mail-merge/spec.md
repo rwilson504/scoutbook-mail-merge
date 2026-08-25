@@ -12,6 +12,23 @@ workbook, and merge against a Word template to produce DOCX and PDF. Interface: 
 
 ## Clarifications
 
+### Session 2026-08-25
+
+- Q: When a Word template sets a fixed height on a table row, should the PDF hold that exact height
+  so a card sheet still lines up with the card stock it was designed for? → A: Honour the row height
+  and its rule exactly as Word does — "at least" lets a row grow, "exactly" holds the height and
+  clips, naming any card that was clipped.
+- Q: Should the award-card starter ship with a fixed card height, so every card on the sheet is the
+  same size no matter how many awards a scout earned? → A: Yes — an exact height, so every card is
+  identical; a scout with more awards than fit has the overflow cut off and is named before the
+  output is produced.
+- Q: Should remembering interface choices be on by default rather than something the leader opts
+  into? → A: Yes — on by default, with a notice at the top of the page saying the app uses browser
+  storage and that these choices disappear when browser data is cleared.
+- Q: Should the app write to browser storage as soon as someone opens it, or wait until they change
+  one of the remembered choices? → A: Write only when the leader changes a remembered choice, so
+  opening the app or loading a report leaves nothing behind.
+
 ### Session 2026-08-24
 
 - Q: How faithful does the PDF output have to be to the Word output, given that all conversion must
@@ -414,6 +431,10 @@ on defaults.
   report type, and MUST let the leader download one to upload as-is or edit in Word first.
 - **FR-014c**: Starter templates MUST stay within the supported PDF formatting set, so the
   unsupported-formatting warning never fires on an unedited starter.
+- **FR-014c-i**: The award card starter MUST set an exact card height, so every card on a sheet is
+  the same size whatever a scout earned and the sheet can be cut on a straight line. The height MUST
+  be chosen to fit the item counts a real report produces, so cutting off a scout's awards stays the
+  exception rather than the norm.
 - **FR-014d**: Users MUST be able to upload a template of their own instead of a starter.
 - **FR-014e**: The app MUST let the leader choose Word output, PDF output, or both, for any uploaded
   template.
@@ -430,6 +451,13 @@ on defaults.
 - **FR-016a**: The app MUST publish which Word formatting features are supported in PDF output.
 - **FR-016b**: The app MUST detect formatting in the supplied template that falls outside the
   supported set, name it, and warn that PDF layout may differ, before producing the PDF.
+- **FR-016c**: The PDF MUST reproduce a table row height set in the template, following the same
+  rule Word applies: a row set to grow to at least a height MUST grow when its content needs more
+  room, and a row set to an exact height MUST keep that height regardless of content, so a sheet
+  laid out for card stock keeps its geometry.
+- **FR-016d**: When content does not fit a row held to an exact height, the app MUST clip it to the
+  row and MUST name the affected members before producing the PDF, identifying them by member
+  rather than by the content that was cut.
 - **FR-017**: The app MUST list every template placeholder it could not match to a member field
   before the merge runs.
 - **FR-017a**: The app MUST recognize both Word merge fields and typed text tokens as placeholders,
@@ -466,9 +494,14 @@ on defaults.
 
 **Preferences and local storage**
 
-- **FR-028**: The app MAY remember interface preferences on the leader's device, limited to a defined
-  allowlist: chosen output formats, the combined-versus-per-member choice, the last built-in template
-  used, and which columns were included in the spreadsheet.
+- **FR-028**: The app MUST remember interface preferences on the leader's device by default, without
+  the leader opting in, limited to a defined allowlist: chosen output formats, the
+  combined-versus-per-member choice, the last built-in template used, and which columns were included
+  in the spreadsheet. The app MUST write only when the leader changes one of these choices, so
+  opening the app or loading a report leaves nothing behind.
+- **FR-028a**: The app MUST state at the top of the page, before any report is loaded, that it keeps
+  these choices in browser storage and that they disappear when browser data is cleared. The notice
+  MUST be visible without scrolling and MUST NOT require dismissal to continue.
 - **FR-029**: The app MUST NOT store any value that originated in a loaded report — including names,
   addresses, item names, member counts, source filenames, and manual column mappings.
 - **FR-030**: The app MUST work correctly when no preferences are stored, falling back to documented
@@ -476,7 +509,8 @@ on defaults.
 - **FR-031**: The app MUST work correctly when the browser refuses to store anything at all, such as
   in a private window, without errors or degraded output.
 - **FR-032**: The app MUST describe stored preferences as convenience settings that disappear when
-  browser data is cleared, and MUST NOT present them as saved work or a place to keep anything.
+  browser data is cleared, and MUST NOT present them as saved work or a place to keep anything. This
+  wording MUST appear up front per FR-028a rather than only alongside a control.
 - **FR-033**: Users MUST be able to clear all stored preferences from within the app.
 - **FR-034**: The app MUST NOT offer to store reports, templates, or produced output on the device.
 

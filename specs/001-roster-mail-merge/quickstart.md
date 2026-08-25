@@ -63,6 +63,12 @@ Using a fixture where one scout appears on four item rows:
 5. **Expect**: several cards per sheet; each lists that scout's items with no stray empty entries;
    surplus blocks on the final sheet are blank (FR-013e); no editing in Word required (SC-012).
 6. **Expect**: no unsupported-formatting warning fires on an unedited starter (FR-014c).
+7. **Expect**: every card is the same height in both the DOCX and the PDF, whatever a scout earned,
+   so one set of cut lines works for the whole sheet (FR-014c-i, FR-016c). Compare a scout with the
+   fewest items against one with the most.
+8. Using a fixture scout with more items than the card can hold: **expect** the overflow is cut at
+   the card boundary rather than growing the card, and that scout is named before the PDF is
+   produced — by name, not by the awards that were cut (FR-016d, FR-024).
 
 ## Scenario 4 — Uploaded templates (FR-017a, FR-016)
 
@@ -122,16 +128,24 @@ npm run test:e2e -- privacy
 3. Dump `localStorage`. **Expect**: only the preferences key, only allowlisted fields, and no value
    that appears anywhere in the fixture file — see
    [contracts/preferences-storage.md](./contracts/preferences-storage.md).
+4. Load the app, go offline, and *then* request a PDF for the first time. **Expect**: the PDF is
+   produced. This is the ordering that catches a font fetched lazily at PDF time rather than present
+   at load — see [research.md](./research.md) R15.
 
 ## Scenario 9 — Preferences (US5)
 
-1. Complete a run, close the browser, reopen.
-2. **Expect**: previous format, granularity, and template pre-selected; the UI states these are
-   conveniences that disappear when browser data is cleared (FR-032).
-3. Clear them from within the app. **Expect**: immediate return to defaults (FR-033).
-4. Repeat in a context where storage throws. **Expect**: the entire workflow still succeeds on
+1. Open the app with empty storage. **Expect**: a notice at the top of the page, visible without
+   scrolling and with nothing to dismiss, saying choices are kept in browser storage and disappear
+   when browser data is cleared (FR-028a, FR-032).
+2. Load a report but change nothing. **Expect**: still nothing written to storage — loading a report
+   is not a choice (FR-028).
+3. Complete a run, close the browser, reopen.
+4. **Expect**: previous format, granularity, and template pre-selected, with no opt-in step anywhere
+   in the flow (FR-028).
+5. Clear them from within the app. **Expect**: immediate return to defaults (FR-033).
+6. Repeat in a context where storage throws. **Expect**: the entire workflow still succeeds on
    defaults, with no repeated warnings (FR-031, SC-013).
-5. Hand-edit the stored template id to a value that does not exist. **Expect**: falls back to the
+7. Hand-edit the stored template id to a value that does not exist. **Expect**: falls back to the
    default rather than failing to start.
 
 ## Scenario 10 — Devices (FR-026, FR-027)

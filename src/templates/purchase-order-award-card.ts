@@ -20,6 +20,19 @@ const DEN_STYLE = '<w:rPr><w:i/><w:sz w:val="22"/><w:color w:val="555555"/></w:r
 const ITEM_STYLE = '<w:rPr><w:sz w:val="22"/></w:rPr>';
 const HEADING_STYLE = '<w:rPr><w:b/><w:sz w:val="20"/><w:color w:val="555555"/></w:rPr>';
 
+/** Cards are cut from a shared sheet, so item lines run tight against each other. */
+const TIGHT = '<w:pPr><w:spacing w:before="0" w:after="0"/></w:pPr>';
+
+/**
+ * `{/members}` has to sit in the second cell for the row to repeat, so one paragraph always
+ * survives the merge holding nothing but closing tags. Kept at 1pt with no spacing so the
+ * card pays almost nothing for it.
+ */
+const CLOSER =
+  '<w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/>' +
+  '<w:rPr><w:sz w:val="2"/></w:rPr></w:pPr>';
+
+
 function cell(width: number, content: string): string {
   return `<w:tc><w:tcPr><w:tcW w:w="${width}" w:type="dxa"/></w:tcPr>${content}</w:tc>`;
 }
@@ -39,11 +52,9 @@ ${cell(
 )}
 ${cell(
   5040,
-  para(run('Earned', HEADING_STYLE)) +
-    para(run('{#items}')) +
-    para(run('{label}', ITEM_STYLE)) +
-    para(run('{/items}')) +
-    para(run('{/members}')),
+  para(run('Earned', HEADING_STYLE), TIGHT) +
+    para(run('{#items}') + run('{label}', ITEM_STYLE), TIGHT) +
+    para(run('{/items}') + run('{/members}'), CLOSER),
 )}
 </w:tr>
 </w:tbl>

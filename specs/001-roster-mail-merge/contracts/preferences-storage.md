@@ -54,10 +54,11 @@ loaded file and are therefore report-derived.
 3. Reads are schema-validated. Any failure — bad JSON, wrong `schemaVersion`, unknown key, wrong
    type — discards the whole object and uses defaults, silently (FR-030).
 4. `lastTemplateId` that no longer resolves is dropped and the default template is used.
-5. Writes happen only on explicit leader action, never on file load or output.
+5. Storage is on by default; the leader does not opt in. Writes happen when the leader changes one
+   of the allowlisted choices — never as a side effect of loading a report or producing output.
 6. Clearing removes the key entirely and returns the session to defaults (FR-033).
-7. Storage is never presented as saved work; the UI states that these are conveniences that
-   disappear when browser data is cleared (FR-032).
+7. Storage is never presented as saved work. The page states up front that these are conveniences
+   kept in browser storage that disappear when browser data is cleared (FR-028a, FR-032).
 
 ## Verification
 

@@ -327,6 +327,46 @@ templates for the R6 merge-field cases and for each supported PDF block type in 
 
 ---
 
+## R14. Table row height in the PDF renderer
+
+**Decision**: Parse `w:trPr/w:trHeight` and its `w:hRule` attribute into the row model, then honour
+Word's own semantics during pagination — `atLeast` grows when the content needs more room, `exact`
+holds the height regardless. Content that overflows an `exact` row is clipped, and the affected
+members are named before the PDF is produced.
+
+**Rationale**: The award-card starter puts one card per table row so several cards share a sheet,
+and the sheet gets cut apart by hand. If a card grows to fit a scout with more awards, every card
+below it shifts and the cut lines stop matching. Reproducing Word's rule is what makes the PDF and
+the DOCX print on the same guillotine settings. Clipping is the honest failure mode: silently
+resizing the card would break the sheet, and silently dropping awards would be worse — so the app
+clips and says whose card it clipped, identifying the member rather than echoing the content
+(FR-024).
+
+**Alternatives considered**: Always growing rows to fit — simpler, and what the renderer did
+originally, but it makes fixed-geometry card stock impossible. Shrinking the font to fit — produces
+cards with visibly different type sizes on one sheet, and still eventually fails.
+
+---
+
+## R15. Font availability with the network disabled
+
+**Decision**: The Carlito bytes must be present without a network round trip at PDF time — inline
+them into the bundle or precache them at load — rather than `fetch`ed lazily on first use.
+
+**Rationale**: FR-025 and SC-007 promise the app works after the network is disabled, and SC-007 is
+verified by a Playwright run that fails on *any* outbound request. A lazy same-origin `fetch` is
+still a request: a leader who loads the app, disconnects, and only then asks for a PDF can hit a
+failed font load, and the offline test will correctly flag it. The laziness was worth having — 2.6 MB
+of font should not load for someone who only wants a spreadsheet — so the fix is to keep the cost off
+the critical path without making it depend on the network being up.
+
+**Alternatives considered**: Leaving the lazy fetch and narrowing the offline test to ignore
+same-origin asset requests — that weakens the guarantee to match the implementation rather than the
+other way round, and the leader still gets a failure. A service worker — more machinery than a
+static single-page app needs, and it introduces its own update-and-staleness problems.
+
+---
+
 ## Resolved unknowns
 
 | Unknown | Resolution |
@@ -335,6 +375,8 @@ templates for the R6 merge-field cases and for each supported PDF block type in 
 | Word `MERGEFIELD` support | Custom pre-compilation normalization pass (R6) |
 | DOCX → PDF without a server or third-party service | Subset renderer over the merged OOXML on pdf-lib + fontkit (R8) |
 | Keeping PDF line breaks faithful to Word | Metric-compatible self-hosted fonts (R13) |
+| Keeping card sheets on their cut lines in PDF | Honour `w:trHeight` and `w:hRule` as Word does; clip and name (R14) |
+| Producing a PDF with the network disabled | Font bytes present at load, not fetched on first use (R15) |
 | Spreadsheet writer that installs from public npm | write-excel-file (R4) |
 | Byte-identical output from ZIP-container formats | Fixed epoch on every ZIP entry and PDF date (R7, R9) |
 | Detecting unavailable storage | Trial write in try/catch, never presence checks (R10) |

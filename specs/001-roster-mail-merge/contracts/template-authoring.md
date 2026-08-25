@@ -65,8 +65,14 @@ differently. Unedited starter templates stay inside the set, so the warning neve
 (FR-014c).
 
 **Supported**: paragraph text; bold, italic, underline; font family and size; text colour; left,
-centre, right alignment; tables with borders and cell shading; page size, orientation, and margins;
-manual page breaks; bulleted and numbered lists.
+centre, right alignment; tables with borders and cell shading; table row heights, including rows set
+to an exact height; page size, orientation, and margins; manual page breaks; bulleted and numbered
+lists.
+
+**Row heights**: a row set to grow to *at least* a height grows when its contents need more room; a
+row set to an *exact* height keeps that height, and anything that does not fit is cut off. Set an
+exact height when you are printing onto card or label stock and the cards must line up with the
+perforations. The app names any member whose card was cut before it produces the PDF.
 
 **Not supported**: floating images and text boxes; headers and footers; columns; footnotes and
 endnotes; fields other than merge fields (page numbers, tables of contents); embedded objects;

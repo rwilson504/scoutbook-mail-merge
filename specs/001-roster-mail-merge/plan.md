@@ -23,19 +23,27 @@ layout model and drawing it with pdf-lib, covering the documented formatting sub
 anything outside it. That is the single largest piece of new work in this feature; see
 [research.md](./research.md) R8 and R13.
 
+The PDF renderer also honours table row height the way Word does — a row set to grow to at least a
+height grows, a row held to an exact height keeps its geometry and clips — because the award-card
+starter is cut from a shared sheet and a card that grows to fit its content stops lining up with the
+other cards on the page (FR-016c, FR-016d, FR-014c-i).
+
 ## Technical Context
 
-**Language/Version**: TypeScript 5.x, ES2022, targeting evergreen desktop and tablet browsers
+**Language/Version**: TypeScript 6.0.3, ES2022, targeting evergreen desktop and tablet browsers
 
-**Primary Dependencies**: React 19 + Vite 6 (app shell); PapaParse (CSV); write-excel-file (XLSX);
-easy-template-x (DOCX merge); pdf-lib + @pdf-lib/fontkit (PDF rendering); fflate (archives);
-self-hosted Carlito and Liberation font families (metric-compatible substitutes)
+**Primary Dependencies**: React 19.2.8 + Vite 8.2.1 (app shell); PapaParse 5.6.0 (CSV);
+write-excel-file 4.1.1 (XLSX); easy-template-x 7.2.6 (DOCX merge); pdf-lib ^1.17.1 +
+@pdf-lib/fontkit ^1.1.1 (PDF rendering); fflate 0.8.3 (archives); self-hosted Carlito in four styles
+— the only font family shipped, because Arial, Times New Roman, and Courier New map to pdf-lib's
+standard-14 fonts at zero bytes (research.md R13)
 
-**Storage**: Browser `localStorage`, one namespaced key, allowlisted interface preferences only. No
+**Storage**: Browser `localStorage`, one namespaced key, allowlisted interface preferences only. On
+by default, written only when the leader changes a remembered choice, and announced up front. No
 database, no server-side storage, no report data persisted.
 
-**Testing**: Vitest (unit and fixture, including determinism); Playwright (browser: offline,
-storage-blocked, viewport)
+**Testing**: Vitest 4.1.10 (unit and fixture, including determinism); Playwright ^1.62.1 (browser:
+privacy, offline, storage-blocked, viewport, produce)
 
 **Target Platform**: Static site on GitHub Pages, served from `/scoutbook-mail-merge/` under an
 existing custom domain
@@ -47,10 +55,11 @@ several thousand rows shows progress rather than appearing frozen
 
 **Constraints**: No backend and no third-party runtime service; must work offline after load
 (FR-025); must work when storage is blocked (FR-031); byte-identical output across runs (FR-011);
-no report field values in any message or in storage (FR-024, FR-029)
+no report field values in any message or in storage (FR-024, FR-029); font subsetting stays off,
+which trades roughly 1 MB per PDF for output that actually renders (research.md R13)
 
-**Scale/Scope**: Single-user, single-file-at-a-time. Four user stories, 34 functional requirements,
-one report type in v1 with four more anticipated.
+**Scale/Scope**: Single-user, single-file-at-a-time. Five user stories, 76 functional requirement
+clauses across FR-001–FR-034, 14 success criteria, one report type in v1 with four more anticipated.
 
 ## Constitution Check
 
@@ -62,7 +71,7 @@ one report type in v1 with four more anticipated.
 | II. Spec-Driven Development | spec, plan, tasks precede code | PASS | **PASS** — no implementation code written by this command |
 | III. Deterministic, Testable Transformations | Pure core, separable from I/O; fixture-backed rules; identical output per run | PASS | **PASS** — `core/` is I/O-free with libraries behind adapters; determinism is an explicit test, and R7/R9 name the timestamp traps that would otherwise fail it silently |
 | IV. One Canonical Record Model | All formats derive from one model; writers never re-parse | PASS | **PASS** — writers consume `MemberRecord[]` only; the PDF renderer consumes the merged DOCX produced from that model rather than re-deriving anything from the source report |
-| V. Local-First and Offline by Default | No roster data transmitted; core path works offline | PASS | **PASS** — no runtime network calls; fonts and assets self-hosted; a Playwright interceptor fails the build on any outbound request during a run |
+| V. Local-First and Offline by Default | No roster data transmitted; core path works offline | PASS | **PASS with a named risk** — no runtime call ever leaves the origin, and a Playwright interceptor fails the run on any outbound request. But the Carlito bytes are `fetch`ed from the app's own origin the first time a PDF is produced, so a leader who loads the app, goes offline, and only then asks for a PDF may find the font unavailable. Closed by T127 |
 
 **Additional constitution constraints checked**
 
@@ -73,7 +82,9 @@ one report type in v1 with four more anticipated.
 - *`.gitignore` excludes generated output* — already present and MUST NOT be weakened.
 
 **Gate result**: PASS. No unresolved conflicts — the earlier PDF scope conflict is closed by the
-always-upload clarification and the subset renderer.
+always-upload clarification and the subset renderer. Principle V carries one open risk rather than a
+violation: same-origin font loading is not roster data leaving the device, but it is not yet proven
+to survive a disabled network. Treat T127 as blocking before release.
 
 ## Project Structure
 
@@ -143,11 +154,19 @@ to be narrowed. `spec.md` has been updated accordingly.
 | Key Entities | Added `Starter Template`; `Merge Template` is always leader-uploaded |
 | FR-016a | Satisfied by [contracts/template-authoring.md](./contracts/template-authoring.md), which carries the supported-formatting list |
 
+The 2026-08-25 clarification session amended the spec again, after manual testing of the PDF output.
+
+| Spec item | Change |
+|---|---|
+| FR-016c, FR-016d | PDF MUST reproduce template row height following Word's own rule — `atLeast` grows, `exact` holds and clips — and MUST name the members whose content was clipped before producing output |
+| FR-014c-i | The award card starter MUST set an exact card height, so every card on a sheet is identical and the sheet cuts on a straight line |
+| FR-028, FR-028a, FR-032 | Preferences are on by default rather than opt-in, written only when a remembered choice changes, and announced in a notice at the top of the page |
+
 ## Complexity Tracking
 
 | Violation | Why Needed | Simpler Alternative Rejected Because |
 |---|---|---|
 | Custom OOXML → PDF subset renderer | PDF must work for any uploaded template, and no browser library converts DOCX to PDF. Scoped to the already-agreed formatting subset, with warnings outside it | Browser Save-as-PDF cannot produce a file, so per-member PDF archives are impossible; rasterizing produces unsearchable output; every conversion service is a third party |
 | Custom Word merge-field normalization pass | FR-017a requires accepting merge fields, and no browser library reads them | Supporting only typed tokens was offered during clarification and declined; the leader chose both syntaxes |
-| Four self-hosted font families | Metric compatibility keeps PDF line breaks identical to Word's | Visually similar fonts with different metrics reflow every line, defeating the point of the renderer; a font CDN is a third-party network call |
-
+| One self-hosted font family (Carlito, four styles) | Calibri is the default in every Scouting export and has no standard-14 equivalent, and metric compatibility keeps PDF line breaks identical to Word's | Visually similar fonts with different metrics reflow every line, defeating the point of the renderer; a font CDN is a third-party network call. Liberation was dropped once Arial, Times New Roman, and Courier New proved mappable to standard-14 at zero bytes |
+| Font subsetting disabled | pdf-lib's subsetter drops nearly every glyph while leaving the PDF structurally valid and text-extractable, so the damage is invisible to every check except rasterizing | Subsetting would cut a PDF from ~1 MB to ~107 KB, but no amount of structural validation catches the failure — only looking at the rendered page does |

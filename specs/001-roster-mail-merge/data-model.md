@@ -259,6 +259,7 @@ The per-run report, built up across the pipeline and shown before any file is pr
 | `unmatchedPlaceholders` | `string[]` | (FR-017) |
 | `placeholderCounts` | `{ mergeField: number; textToken: number }` | (FR-017b) |
 | `unsupportedPdfFeatures` | `string[]` | (FR-016b) |
+| `clippedMembers` | `{ memberKey: string }[]` | Members whose content overflowed an exact-height row and was cut (FR-016d). Carries the key only — never the content that was clipped (FR-024). |
 | `incompleteRecords` | `{ memberKey, missingFieldIds }[]` | (FR-018) |
 | `detectedLayout` | `MergeTemplate['layout']` | (FR-013f) |
 
