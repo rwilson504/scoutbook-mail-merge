@@ -168,6 +168,8 @@ export interface RenderedPdf {
   readonly bytes: Uint8Array;
   readonly pageCount: number;
   readonly warnings: readonly LayoutWarning[];
+  /** True when an exact-height row was too small for its content (FR-016d). */
+  readonly clipped: boolean;
 }
 
 export interface RenderOptions {
@@ -196,7 +198,35 @@ export async function renderPdf(
     bytes: await pdf.save({ useObjectStreams: false }),
     pageCount: paginated.pages.length,
     warnings: resolved.document.warnings,
+    clipped: paginated.clipped,
   };
+}
+
+/**
+ * Lays the documents out without producing a PDF, so the leader can be told which members lose
+ * content before anything is rendered (FR-016d). The fonts are embedded once and shared, because
+ * every member of one merge run draws on the same handful of faces.
+ */
+export async function findClipping(
+  documents: readonly LayoutDocument[],
+  options: RenderOptions = {},
+): Promise<readonly boolean[]> {
+  if (documents.length === 0) return [];
+
+  const resolved = documents.map((document) => resolveDocumentFonts(document));
+  const needed = new Map<string, FontKey>();
+  for (const { needed: keys } of resolved) {
+    for (const key of keys) needed.set(keyOf(key.family, key.style), key);
+  }
+
+  const pdf = await PDFDocument.create();
+  pdf.registerFontkit(fontkit);
+
+  const lookup = lookupFor(
+    await embedFonts(pdf, [...needed.values()], options.carlito ?? loadCarlito),
+  );
+
+  return resolved.map(({ document }) => paginate(document, lookup).clipped);
 }
 
 /** Every generated value pdf-lib would otherwise vary run to run (R9). */

@@ -89,6 +89,7 @@ function walk(blocks: readonly Block[], collector: Collector): Block[] {
       return {
         ...block,
         rows: block.rows.map((row) => ({
+          ...row,
           cells: row.cells.map((cell) => ({ ...cell, blocks: walk(cell.blocks, collector) })),
         })),
       };

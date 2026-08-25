@@ -386,3 +386,59 @@ describe('line breaking and pagination (T074)', () => {
     expect(JSON.stringify(paginate(source, fonts))).toBe(JSON.stringify(paginate(source, fonts)));
   });
 });
+
+describe('table row height (T120, T121, T122)', () => {
+  /** One 2-inch column, so a row's height is the only thing under test. */
+  function rowDoc(lines: number, rowProperties = '') {
+    const cell = Array.from({ length: lines }, (_, index) => para(run(`line ${index}`))).join('');
+
+    return doc(
+      `<w:tbl><w:tblGrid><w:gridCol w:w="2880"/></w:tblGrid>` +
+        `<w:tr>${rowProperties}<w:tc>${cell}</w:tc></w:tr></w:tbl>` +
+        para(run('after')),
+    );
+  }
+
+  /** The paragraph after the table starts at the row's bottom, so it reports the row height. */
+  const afterBaseline = (result: ReturnType<typeof paginate>): number =>
+    result.pages[0]!.texts.at(-1)!.baselinePt;
+
+  const height = (val: number, rule: string): string =>
+    `<w:trPr><w:trHeight w:val="${val}" w:hRule="${rule}"/></w:trPr>`;
+
+  it('reads the height and its rule off the row (FR-016c)', () => {
+    const [table] = rowDoc(1, height(1440, 'exact')).blocks as Table[];
+
+    // 1440 twips is one inch.
+    expect(table!.rows[0]).toMatchObject({ heightPt: 72, heightRule: 'exact' });
+    expect((rowDoc(1).blocks[0] as Table).rows[0]).toMatchObject({ heightRule: 'auto' });
+  });
+
+  it('grows a row set to at least a height when the content needs more room (FR-016c)', () => {
+    const short = afterBaseline(paginate(rowDoc(1, height(1440, 'atLeast')), fonts));
+    const tall = afterBaseline(paginate(rowDoc(12, height(1440, 'atLeast')), fonts));
+
+    expect(tall).toBeGreaterThan(short);
+  });
+
+  it('holds a row set to an exact height whatever the content (FR-016c)', () => {
+    const short = afterBaseline(paginate(rowDoc(1, height(1440, 'exact')), fonts));
+    const tall = afterBaseline(paginate(rowDoc(12, height(1440, 'exact')), fonts));
+
+    expect(tall).toBe(short);
+  });
+
+  it('clips what will not fit an exact row and says so (FR-016d)', () => {
+    const held = paginate(rowDoc(12, height(1440, 'exact')), fonts);
+    const grown = paginate(rowDoc(12, height(1440, 'atLeast')), fonts);
+
+    expect(held.clipped).toBe(true);
+    expect(held.pages[0]!.texts.length).toBeGreaterThan(0);
+    expect(held.pages[0]!.texts.length).toBeLessThan(grown.pages[0]!.texts.length);
+  });
+
+  it('does not report clipping when the content fits (FR-016d)', () => {
+    expect(paginate(rowDoc(1, height(1440, 'exact')), fonts).clipped).toBe(false);
+    expect(paginate(rowDoc(12, height(1440, 'atLeast')), fonts).clipped).toBe(false);
+  });
+});

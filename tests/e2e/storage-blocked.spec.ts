@@ -50,7 +50,7 @@ test.describe('the whole workflow survives storage being refused (SC-013)', () =
     await page.setInputFiles('input[type="file"]', FIXTURE_PATH);
 
     await expect(page.getByText(/will not let the app remember anything/i)).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Remember these choices' })).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Forget my choices' })).toBeHidden();
   });
 
   test('the same members are found as with storage working', async ({ page }) => {

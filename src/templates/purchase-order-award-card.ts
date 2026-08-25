@@ -33,6 +33,14 @@ const CLOSER =
   '<w:rPr><w:sz w:val="2"/></w:rPr></w:pPr>';
 
 
+/**
+ * Every card is the same height so a printed sheet cuts on a straight line (FR-014c-i). 3600
+ * twips is 2.5in, which divides the printable height into four cards and clears the busiest scout
+ * in samples/purchase-order.sample.csv (12 items) with room to spare, so clipping stays well away
+ * from the counts a real report produces.
+ */
+const CARD_HEIGHT = '<w:trPr><w:trHeight w:val="3600" w:hRule="exact"/></w:trPr>';
+
 function cell(width: number, content: string): string {
   return `<w:tc><w:tcPr><w:tcW w:w="${width}" w:type="dxa"/></w:tcPr>${content}</w:tc>`;
 }
@@ -46,6 +54,7 @@ export const AWARD_CARD_BODY = `<w:tbl>
 <w:tblPr><w:tblW w:w="0" w:type="auto"/>${BORDER}</w:tblPr>
 <w:tblGrid><w:gridCol w:w="4320"/><w:gridCol w:w="5040"/></w:tblGrid>
 <w:tr>
+${CARD_HEIGHT}
 ${cell(
   4320,
   para(run('{#members}') + run('{FirstName} {LastName}', NAME_STYLE)) + para(run('{Den}', DEN_STYLE)),

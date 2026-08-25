@@ -63,8 +63,14 @@ export interface TableCell {
   readonly borders: CellBorders;
 }
 
+/** Word's `w:hRule`: grow past the stated height, hold to it exactly, or ignore it. */
+export type RowHeightRule = 'auto' | 'atLeast' | 'exact';
+
 export interface TableRow {
   readonly cells: readonly TableCell[];
+  /** Absent unless the template states one; `heightRule` says what it means. */
+  readonly heightPt?: number;
+  readonly heightRule: RowHeightRule;
 }
 
 export interface Table {

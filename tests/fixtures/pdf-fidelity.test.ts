@@ -1,10 +1,11 @@
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import { strFromU8, unzipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { findStarter } from '../../src/templates/index.js';
 import { inspectTemplate } from '../../src/adapters/docx/inspect-template.js';
 import { mergeCombined, mergeOne } from '../../src/adapters/docx/merge-docx.js';
-import { docxToPdf } from '../../src/adapters/pdf/docx-to-pdf.js';
+import { docxToPdf, findClippedDocuments } from '../../src/adapters/pdf/docx-to-pdf.js';
 import { fontFileName } from '../../src/adapters/pdf/load-fonts.js';
 import type { FontStyle } from '../../src/core/ooxml/font-map.js';
 import { pdfText } from '../pdf-text.js';
@@ -87,3 +88,34 @@ describe('the merged card renders to PDF with the real content (SC-008, US3 scen
     expect(Buffer.from(first.bytes).equals(Buffer.from(second.bytes))).toBe(true);
   });
 });
+
+describe('the award card holds one exact height (T123, FR-014c-i)', () => {
+  it('keeps every card the same height whatever the scout earned', async () => {
+    const { members } = runSample();
+    const inspection = await inspectTemplate(findStarter('purchase-order-award-card')!.build());
+    const docx = await mergeCombined(inspection, members.slice(0, 8));
+    const xml = strFromU8(unzipSync(docx)['word/document.xml']!);
+
+    const rows = [...xml.matchAll(/<w:tr>[\s\S]*?<\/w:tr>/g)].map((row) => row[0]);
+    expect(rows).toHaveLength(8);
+
+    for (const row of rows) {
+      expect(row).toContain('<w:trHeight w:val="3600" w:hRule="exact"/>');
+    }
+  });
+
+  it('fits the item counts a real report produces, so clipping is the exception', async () => {
+    const { members } = runSample();
+    const inspection = await inspectTemplate(findStarter('purchase-order-award-card')!.build());
+    const documents = await Promise.all(
+      members.map((member) => mergeOne(inspection, member)),
+    );
+    const clipped = await findClippedDocuments(documents, { carlito });
+    const affected = members.filter((_, index) => clipped[index]);
+
+    // Measured, not assumed: at 2.5in the busiest sample scout still fits.
+    expect(affected).toEqual([]);
+    expect(members.length).toBe(42);
+  });
+});
+

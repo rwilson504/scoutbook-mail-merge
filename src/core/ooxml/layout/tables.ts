@@ -67,6 +67,22 @@ function cellWidth(properties: XmlElement | undefined, fromGrid: number): number
   return twipsToPoints(value) || fromGrid;
 }
 
+/**
+ * Word omits `w:hRule` on a row it sized by dragging, and treats that as `atLeast` (FR-016c).
+ * A row with no `w:trHeight` at all sizes to its content.
+ */
+function rowHeight(row: XmlElement): Pick<TableRow, 'heightPt' | 'heightRule'> {
+  const stated = at(row, 'w:trPr', 'w:trHeight');
+  if (!stated) return { heightRule: 'auto' };
+
+  const points = twipsToPoints(Number.parseFloat(attr(stated, 'w:val') ?? '') || 0);
+  const rule = attr(stated, 'w:hRule');
+
+  if (points <= 0 || rule === 'auto') return { heightRule: 'auto' };
+
+  return { heightPt: points, heightRule: rule === 'exact' ? 'exact' : 'atLeast' };
+}
+
 export function parseTable(
   table: XmlElement,
   numbering: NumberingState,
@@ -105,7 +121,7 @@ export function parseTable(
       column += span;
     }
 
-    rows.push({ cells });
+    rows.push({ cells, ...rowHeight(row) });
   }
 
   return { kind: 'table', rows, columnWidthsPt };

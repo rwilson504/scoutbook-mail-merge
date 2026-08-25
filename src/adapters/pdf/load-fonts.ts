@@ -34,3 +34,15 @@ export const loadCarlito: CarlitoBytes = (style) => {
 export function fontFileName(style: FontStyle): string {
   return FILE_FOR[style];
 }
+
+/**
+ * Fetching only when a PDF is produced would strand a leader who loads the app, goes offline, and
+ * only then asks for one. Warming the cache in the background keeps the bytes off the critical
+ * path while still having them in hand before the network can go away (FR-025, SC-007). A failure
+ * is dropped from the cache so the lazy fetch can still try again later.
+ */
+export function precacheCarlito(): void {
+  for (const style of Object.keys(FILE_FOR) as FontStyle[]) {
+    void loadCarlito(style).catch(() => cache.delete(style));
+  }
+}

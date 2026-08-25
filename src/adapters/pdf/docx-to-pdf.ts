@@ -1,13 +1,14 @@
 import { strFromU8, unzipSync } from 'fflate';
 import { parseLayout } from '../../core/ooxml/layout/index.js';
 import { resolveDocumentFonts } from '../../core/ooxml/layout/resolve-fonts.js';
-import type { LayoutWarning } from '../../core/ooxml/layout/types.js';
-import { renderPdf, type RenderOptions } from './render-pdf.js';
+import type { LayoutDocument, LayoutWarning } from '../../core/ooxml/layout/types.js';
+import { findClipping, renderPdf, type RenderOptions } from './render-pdf.js';
 
 export interface PdfResult {
   readonly bytes: Uint8Array;
   readonly pageCount: number;
   readonly warnings: readonly LayoutWarning[];
+  readonly clipped: boolean;
 }
 
 function partOf(entries: Record<string, Uint8Array>, name: string): string | undefined {
@@ -15,32 +16,43 @@ function partOf(entries: Record<string, Uint8Array>, name: string): string | und
   return part ? strFromU8(part) : undefined;
 }
 
-/** Renders a merged .docx to PDF by re-drawing its OOXML; the .docx itself is not modified. */
-export async function docxToPdf(docx: Uint8Array, options: RenderOptions = {}): Promise<PdfResult> {
+function layoutOf(docx: Uint8Array): LayoutDocument | undefined {
   const entries = unzipSync(docx);
   const documentXml = partOf(entries, 'word/document.xml');
-
-  if (!documentXml) throw new Error('That Word file has no document part to render.');
+  if (!documentXml) return undefined;
 
   const numberingXml = partOf(entries, 'word/numbering.xml');
+  return parseLayout({ documentXml, ...(numberingXml === undefined ? {} : { numberingXml }) });
+}
 
-  return renderPdf(
-    parseLayout({ documentXml, ...(numberingXml === undefined ? {} : { numberingXml }) }),
-    options,
-  );
+/** Renders a merged .docx to PDF by re-drawing its OOXML; the .docx itself is not modified. */
+export async function docxToPdf(docx: Uint8Array, options: RenderOptions = {}): Promise<PdfResult> {
+  const layout = layoutOf(docx);
+
+  if (!layout) throw new Error('That Word file has no document part to render.');
+
+  return renderPdf(layout, options);
 }
 
 /** Reported before producing anything, so the leader can simplify the template first (FR-016b). */
 export async function inspectForPdf(docx: Uint8Array): Promise<readonly LayoutWarning[]> {
-  const entries = unzipSync(docx);
-  const documentXml = partOf(entries, 'word/document.xml');
-  if (!documentXml) return [];
-
-  const numberingXml = partOf(entries, 'word/numbering.xml');
-  const layout = parseLayout({
-    documentXml,
-    ...(numberingXml === undefined ? {} : { numberingXml }),
-  });
+  const layout = layoutOf(docx);
+  if (!layout) return [];
 
   return resolveDocumentFonts(layout).document.warnings;
+}
+
+/** Which of these documents lose content to an exact-height row, in the order supplied (FR-016d). */
+export async function findClippedDocuments(
+  files: readonly Uint8Array[],
+  options: RenderOptions = {},
+): Promise<readonly boolean[]> {
+  const layouts = files.map((file) => layoutOf(file));
+  const clipped = await findClipping(
+    layouts.filter((layout): layout is LayoutDocument => layout !== undefined),
+    options,
+  );
+
+  let next = 0;
+  return layouts.map((layout) => (layout === undefined ? false : clipped[next++]!));
 }

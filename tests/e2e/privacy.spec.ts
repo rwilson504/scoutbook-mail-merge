@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import {
   dumpLocalStorage,
   fixtureValues,
@@ -14,11 +14,22 @@ const ALLOWED_KEYS = [
   'includedColumns',
 ];
 
+/**
+ * Storage is on by default, so a write is triggered by changing an allowlisted choice rather than
+ * by opting in (FR-028). Toggling a spreadsheet column is the earliest such choice a leader reaches.
+ */
+async function changeARememberedChoice(page: Page): Promise<void> {
+  await page.getByRole('group', { name: 'Spreadsheet columns' }).getByRole('checkbox').first().click();
+  await expect
+    .poll(async () => Object.keys(await dumpLocalStorage(page)))
+    .toEqual([PREFERENCES_KEY]);
+}
+
 test.describe('nothing from a loaded report reaches the device (SC-014, FR-029)', () => {
   test('a full run stores no key but the documented one', async ({ page }) => {
     await loadFixture(page);
     await page.getByRole('button', { name: 'Download spreadsheet' }).click();
-    await page.getByRole('button', { name: 'Remember these choices' }).click();
+    await changeARememberedChoice(page);
 
     const stored = await dumpLocalStorage(page);
 
@@ -27,7 +38,7 @@ test.describe('nothing from a loaded report reaches the device (SC-014, FR-029)'
 
   test('the stored object carries only allowlisted keys', async ({ page }) => {
     await loadFixture(page);
-    await page.getByRole('button', { name: 'Remember these choices' }).click();
+    await changeARememberedChoice(page);
 
     const stored = await dumpLocalStorage(page);
     const parsed = JSON.parse(stored[PREFERENCES_KEY]!);
@@ -37,7 +48,7 @@ test.describe('nothing from a loaded report reaches the device (SC-014, FR-029)'
 
   test('no value from the fixture appears anywhere in storage', async ({ page }) => {
     await loadFixture(page);
-    await page.getByRole('button', { name: 'Remember these choices' }).click();
+    await changeARememberedChoice(page);
 
     const everything = JSON.stringify(await dumpLocalStorage(page));
     const leaked = fixtureValues().filter((value) => everything.includes(value));
@@ -55,21 +66,41 @@ test.describe('nothing from a loaded report reaches the device (SC-014, FR-029)'
 
   test('clearing preferences removes the key entirely (FR-033)', async ({ page }) => {
     await loadFixture(page);
-    await page.getByRole('button', { name: 'Remember these choices' }).click();
+    await changeARememberedChoice(page);
     await page.getByRole('button', { name: 'Forget my choices' }).click();
 
     expect(await dumpLocalStorage(page)).toEqual({});
   });
 
+  test('the browser-storage notice is up front and cannot be dismissed (FR-028a)', async ({
+    page,
+  }) => {
+    await page.goto('.');
+
+    const notice = page.getByText(/keeps your interface choices/i);
+
+    // Stated before any report is loaded, and without scrolling.
+    await expect(notice).toBeVisible();
+    await expect(notice).toBeInViewport();
+    await expect(page.getByRole('button', { name: /dismiss|close|got it/i })).toHaveCount(0);
+  });
+
   test('preferences are described as a convenience, not saved work (FR-032)', async ({ page }) => {
-    await loadFixture(page);
+    await page.goto('.');
 
     await expect(page.getByText(/conveniences, not saved work/i)).toBeVisible();
-    await expect(page.getByText(/disappear whenever you clear your browser data/i)).toBeVisible();
+    await expect(page.getByText(/disappear when you clear your browser data/i)).toBeVisible();
   });
 
   test('nothing is written merely by loading a report (contract rule 5)', async ({ page }) => {
     await loadFixture(page);
+
+    expect(await dumpLocalStorage(page)).toEqual({});
+  });
+
+  test('nothing is written by producing output (contract rule 5)', async ({ page }) => {
+    await loadFixture(page);
+    await page.getByRole('button', { name: 'Download spreadsheet' }).click();
 
     expect(await dumpLocalStorage(page)).toEqual({});
   });

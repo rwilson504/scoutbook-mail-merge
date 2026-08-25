@@ -33,5 +33,7 @@ export interface RunSummary {
   placeholderCounts: { mergeField: number; textToken: number };
   unsupportedPdfFeatures: string[];
   incompleteRecords: { memberKey: string; missingFieldIds: FieldId[] }[];
+  /** Named by member, never by the content that was cut (FR-016d, FR-024). */
+  clippedMembers: { memberKey: string }[];
   detectedLayout: 'one-per-page' | 'record-block' | null;
 }

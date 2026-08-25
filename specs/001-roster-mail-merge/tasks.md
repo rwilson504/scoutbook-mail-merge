@@ -325,16 +325,16 @@ T108–T112 already inserted inline in Phases 1, 2, and 4. Renumbered to T119–
 tasks, take the maximum ID across **every** task line, not the highest ID near the end of the file.
 
 - [X] T119 Render the item list section without stray empty paragraphs by moving `{#items}` and `{/items}` inline with `{label}` instead of each occupying its own paragraph, and assert the empty-paragraph count per card is zero in tests/fixtures/starter-template.test.ts, in src/templates/purchase-order-award-card.ts per FR-013b (contradicts)
-- [ ] T120 Parse `w:trPr`, `w:trHeight`, and the `w:hRule` value into the row model in src/core/ooxml/layout/tables.ts per FR-016c (missing)
-- [ ] T121 Honour row height when paginating — grow a row whose rule is `atLeast`, hold a row whose rule is `exact` — in src/core/ooxml/layout/measure.ts per FR-016c (missing)
-- [ ] T122 Clip content that overflows an exact-height row, collect the members affected, and name them before the PDF is produced, in src/adapters/pdf/render-pdf.ts and src/ui/produce.ts per FR-016d (missing)
-- [ ] T123 Set an exact card height on the award card starter, sized against the item counts in samples/purchase-order.sample.csv, in src/templates/purchase-order-award-card.ts per FR-014c-i (missing) — do after T119, which changes card height
-- [ ] T124 Persist preferences automatically whenever an allowlisted choice changes and remove the opt-in button, writing nothing on load or on output, in src/ui/steps/Preferences.tsx and src/ui/App.tsx per FR-028 (contradicts)
-- [ ] T125 Add the browser-storage notice above the first step, visible without scrolling and with no way to dismiss it, in src/ui/App.tsx per FR-028a (missing)
-- [ ] T126 Update the preference e2e specs for the default-on model, replacing the "Remember these choices" interactions while keeping the allowlist scan and the nothing-written-on-load assertion, in tests/e2e/privacy.spec.ts and tests/e2e/storage-blocked.spec.ts per FR-028 (partial)
-- [ ] T127 Make the Carlito load survive a disabled network after first load — inline the font bytes or precache them rather than fetching at PDF time — in src/adapters/pdf/load-fonts.ts per FR-025, SC-007 (partial)
-- [ ] T128 Drop the "Saved on this device." saved-work framing and move the convenience wording up front alongside the FR-028a notice, in src/ui/steps/Preferences.tsx per FR-032 (partial)
-- [ ] T129 Offer only the fields actually missing in the manual-mapping control instead of the hardcoded firstName/lastName/subgroup/itemName list, in src/ui/App.tsx per FR-002b (partial)
+- [X] T120 Parse `w:trPr`, `w:trHeight`, and the `w:hRule` value into the row model in src/core/ooxml/layout/tables.ts per FR-016c (missing)
+- [X] T121 Honour row height when paginating — grow a row whose rule is `atLeast`, hold a row whose rule is `exact` — in src/core/ooxml/layout/measure.ts per FR-016c (missing)
+- [X] T122 Clip content that overflows an exact-height row, collect the members affected, and name them before the PDF is produced, in src/adapters/pdf/render-pdf.ts and src/ui/produce.ts per FR-016d (missing)
+- [X] T123 Set an exact card height on the award card starter, sized against the item counts in samples/purchase-order.sample.csv, in src/templates/purchase-order-award-card.ts per FR-014c-i (missing) — do after T119, which changes card height
+- [X] T124 Persist preferences automatically whenever an allowlisted choice changes and remove the opt-in button, writing nothing on load or on output, in src/ui/steps/Preferences.tsx and src/ui/App.tsx per FR-028 (contradicts)
+- [X] T125 Add the browser-storage notice above the first step, visible without scrolling and with no way to dismiss it, in src/ui/App.tsx per FR-028a (missing)
+- [X] T126 Update the preference e2e specs for the default-on model, replacing the "Remember these choices" interactions while keeping the allowlist scan and the nothing-written-on-load assertion, in tests/e2e/privacy.spec.ts and tests/e2e/storage-blocked.spec.ts per FR-028 (partial)
+- [X] T127 Make the Carlito load survive a disabled network after first load — inline the font bytes or precache them rather than fetching at PDF time — in src/adapters/pdf/load-fonts.ts per FR-025, SC-007 (partial)
+- [X] T128 Drop the "Saved on this device." saved-work framing and move the convenience wording up front alongside the FR-028a notice, in src/ui/steps/Preferences.tsx per FR-032 (partial)
+- [X] T129 Offer only the fields actually missing in the manual-mapping control instead of the hardcoded firstName/lastName/subgroup/itemName list, in src/ui/App.tsx per FR-002b (partial)
 
 
 

@@ -31,6 +31,24 @@ export async function inspectForPdfLazily(bytes: Uint8Array): Promise<readonly L
   return inspectForPdf(bytes);
 }
 
+/**
+ * Names the members whose content will not survive an exact-height row, before any PDF is
+ * produced (FR-016d). Each member is measured on its own: an exact row clips against its own
+ * content, so a member that overflows does so whichever granularity the leader picked.
+ */
+export async function findClippedMembers(
+  inspection: TemplateInspection,
+  members: readonly MemberRecord[],
+): Promise<readonly string[]> {
+  const { mergeOne } = await import('../adapters/docx/merge-docx.js');
+  const { findClippedDocuments } = await import('../adapters/pdf/docx-to-pdf.js');
+
+  const documents = await Promise.all(members.map((member) => mergeOne(inspection, member)));
+  const clipped = await findClippedDocuments(documents);
+
+  return members.filter((_, index) => clipped[index]).map((member) => member.key);
+}
+
 export async function produceOutput(
   inspection: TemplateInspection,
   members: readonly MemberRecord[],

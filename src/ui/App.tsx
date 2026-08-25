@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { parseCsvFile } from '../adapters/csv/parse-csv.js';
 import { writeWorkbook } from '../adapters/workbook/write-workbook.js';
 import type { TemplateInspection } from '../adapters/docx/inspect-template.js';
 import type { LayoutWarning } from '../core/ooxml/layout/types.js';
 import {
+  findClippedMembers,
   inspectForPdfLazily,
   inspectTemplateLazily,
   produceOutput,
@@ -69,23 +70,31 @@ export function App() {
   const [template, setTemplate] = useState<{ bytes: Uint8Array; name: string } | null>(null);
   const [inspection, setInspection] = useState<TemplateInspection | null>(null);
   const [templateError, setTemplateError] = useState<string | null>(null);
-  const [granularity, setGranularity] = useState<Granularity>('combined');
-  const [format, setFormat] = useState<OutputFormat>('word');
+
+  // Read once, as the initial state, so a restored choice is never mistaken for a new one (FR-028).
+  const [saved] = useState(() => preferenceStore.read());
+  const [granularity, setGranularity] = useState<Granularity>(saved?.granularity ?? 'combined');
+  const [format, setFormat] = useState<OutputFormat>(
+    saved ? formatFromStored(saved.formats) : 'word',
+  );
+  const [columns, setColumns] = useState<ColumnId[] | null>(
+    saved && saved.includedColumns.length > 0 ? (saved.includedColumns as ColumnId[]) : null,
+  );
   const [filter, setFilter] = useState<MemberFilter>(NO_FILTER);
-  const [columns, setColumns] = useState<ColumnId[] | null>(null);
-  const [stored, setStored] = useState(() => preferenceStore.read() !== null);
+  const [stored, setStored] = useState(saved !== null);
 
-  // Only the leader's own choices are restored; nothing here came from a report (FR-028).
+  /**
+   * Storage is on by default and writes only when the leader changes one of these choices — never
+   * on load, never as a side effect of producing output (FR-028). The first run is the mount, whose
+   * values came from storage above, so it is skipped.
+   */
+  const settled = useRef(false);
   useEffect(() => {
-    const saved = preferenceStore.read();
-    if (!saved) return;
+    if (!settled.current) {
+      settled.current = true;
+      return;
+    }
 
-    setFormat(formatFromStored(saved.formats));
-    setGranularity(saved.granularity);
-    if (saved.includedColumns.length > 0) setColumns(saved.includedColumns as ColumnId[]);
-  }, []);
-
-  const onRemember = useCallback(() => {
     preferenceStore.write({
       schemaVersion: 1,
       formats: formatToStored(format),
@@ -101,6 +110,7 @@ export function App() {
     setStored(false);
   }, []);
   const [pdfWarnings, setPdfWarnings] = useState<readonly LayoutWarning[]>([]);
+  const [clipped, setClipped] = useState<readonly string[]>([]);
   const [busy, setBusy] = useState(false);
 
   const result = useMemo(() => {
@@ -185,6 +195,36 @@ export function App() {
     return findIncompleteRecords(outcome.members, inspection.memberTagNames);
   }, [result, inspection, outcome]);
 
+  /** Only the fields this report left unmapped are worth offering (FR-002b). */
+  const mappableFields = useMemo(
+    () =>
+      (result?.summary.mappings ?? [])
+        .filter((mapping) => mapping.origin === 'unmapped')
+        .map((mapping) => mapping.fieldId),
+    [result],
+  );
+
+  // Measured before anything is produced, so the leader can resize the row first (FR-016d).
+  useEffect(() => {
+    if (!inspection || format === 'word' || outcome.members.length === 0) {
+      setClipped([]);
+      return;
+    }
+    let cancelled = false;
+
+    findClippedMembers(inspection, outcome.members)
+      .then((next) => {
+        if (!cancelled) setClipped(next);
+      })
+      .catch(() => {
+        if (!cancelled) setClipped([]);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [inspection, format, outcome]);
+
   const onSelectFile = useCallback(async (file: File) => {
     setError(null);
     setOverrideId('');
@@ -231,6 +271,14 @@ export function App() {
   return (
     <main className="app">
       <h1>Scouting Report Mail Merge</h1>
+
+      {/* Stated before any report is loaded, and not dismissible (FR-028a, FR-032). */}
+      <p className="storage-notice">
+        This app keeps your interface choices — output format, one document or one per member, the
+        starter template you used, and which spreadsheet columns you include — in this browser's
+        storage. They are conveniences, not saved work: they disappear when you clear your browser
+        data, and nothing from a report, template, or produced document is ever kept here.
+      </p>
 
       <section>
         <h2>1. Choose your report</h2>
@@ -314,25 +362,27 @@ export function App() {
               </ul>
             )}
 
-            <label>
-              Map an unrecognized column to a field:{' '}
-              <select
-                onChange={(e) => {
-                  const [fieldId, column] = e.target.value.split('::');
-                  if (fieldId && column) setManual((prev) => ({ ...prev, [fieldId as FieldId]: column }));
-                }}
-                defaultValue=""
-              >
-                <option value="">Choose…</option>
-                {report.columns.flatMap((column) =>
-                  (['firstName', 'lastName', 'subgroup', 'itemName'] as FieldId[]).map((fieldId) => (
-                    <option key={`${fieldId}::${column}`} value={`${fieldId}::${column}`}>
-                      {column} → {fieldId}
-                    </option>
-                  )),
-                )}
-              </select>
-            </label>
+            {mappableFields.length > 0 && (
+              <label>
+                Map an unrecognized column to a field:{' '}
+                <select
+                  onChange={(e) => {
+                    const [fieldId, column] = e.target.value.split('::');
+                    if (fieldId && column) setManual((prev) => ({ ...prev, [fieldId as FieldId]: column }));
+                  }}
+                  defaultValue=""
+                >
+                  <option value="">Choose…</option>
+                  {report.columns.flatMap((column) =>
+                    mappableFields.map((fieldId) => (
+                      <option key={`${fieldId}::${column}`} value={`${fieldId}::${column}`}>
+                        {column} → {fieldId}
+                      </option>
+                    )),
+                  )}
+                </select>
+              </label>
+            )}
           </section>
 
           <section>
@@ -413,6 +463,14 @@ export function App() {
                   </p>
                 )}
 
+                {clipped.length > 0 && (
+                  <p role="alert">
+                    This template holds a row to an exact height, and {clipped.length}{' '}
+                    {clipped.length === 1 ? 'member has' : 'members have'} more than fits. Their
+                    extra content will be cut off in the PDF: {clipped.join(', ')}.
+                  </p>
+                )}
+
                 {(format === 'pdf' || format === 'both') && pdfWarnings.length > 0 && (
                   <div role="alert">
                     <p>
@@ -489,7 +547,6 @@ export function App() {
           <Preferences
             available={preferenceStore.available}
             stored={stored}
-            onRemember={onRemember}
             onClear={onClearPreferences}
           />
         </>

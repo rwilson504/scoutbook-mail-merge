@@ -1,12 +1,14 @@
 interface Props {
   available: boolean;
   stored: boolean;
-  onRemember: () => void;
   onClear: () => void;
 }
 
-/** Deliberately worded as a convenience, never as saved work (FR-032, FR-034). */
-export function Preferences({ available, stored, onRemember, onClear }: Props) {
+/**
+ * The convenience framing lives in the notice at the top of the page (FR-028a, FR-032); this
+ * section only says what is kept and offers the way to clear it (FR-033).
+ */
+export function Preferences({ available, stored, onClear }: Props) {
   if (!available) {
     return (
       <section>
@@ -23,23 +25,15 @@ export function Preferences({ available, stored, onRemember, onClear }: Props) {
     <section>
       <h2>Remembering your choices</h2>
       <p>
-        The app can remember which formats you pick, whether you want one document or one per
-        member, which starter template you used, and which spreadsheet columns you include. That is
-        the whole list — no report, template, or produced document is ever kept on this device.
+        The app remembers which formats you pick, whether you want one document or one per member,
+        which starter template you used, and which spreadsheet columns you include. That is the
+        whole list — no report, template, or produced document is ever kept on this device.
       </p>
       <p>
-        These are conveniences, not saved work. They disappear whenever you clear your browser data,
-        and losing them costs you nothing but a few clicks.
-      </p>
-      <p>
-        <button type="button" onClick={onRemember}>
-          Remember these choices
-        </button>{' '}
         <button type="button" onClick={onClear} disabled={!stored}>
           Forget my choices
         </button>
       </p>
-      {stored && <p>Saved on this device.</p>}
     </section>
   );
 }

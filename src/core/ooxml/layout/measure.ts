@@ -7,6 +7,7 @@ import type {
   Paragraph,
   Table,
   TableCell,
+  TableRow,
   TextRun,
 } from './types.js';
 
@@ -56,6 +57,8 @@ export interface PaginatedDocument {
   readonly page: PageGeometry;
   readonly pages: readonly PlacedPage[];
   readonly overflowed: boolean;
+  /** True when an exact-height row was too small for its content (FR-016d). */
+  readonly clipped: boolean;
 }
 
 /** Word's default cell padding, in points. */
@@ -213,6 +216,7 @@ interface Cursor {
 class Pager {
   readonly pages: { texts: PlacedText[]; rects: PlacedRect[]; lines: PlacedLine[] }[] = [];
   overflowed = false;
+  clipped = false;
   private cursor: Cursor;
 
   constructor(private readonly page: PageGeometry) {
@@ -320,6 +324,14 @@ function blockHeight(
   return probe.y - page.marginTopPt;
 }
 
+/** Word's rule: `atLeast` grows to fit, `exact` holds its height, anything else follows content. */
+function resolveRowHeight(row: TableRow, naturalPt: number): number {
+  if (row.heightPt === undefined) return naturalPt;
+  if (row.heightRule === 'exact') return row.heightPt;
+  if (row.heightRule === 'atLeast') return Math.max(row.heightPt, naturalPt);
+  return naturalPt;
+}
+
 function placeTable(
   table: Table,
   pager: Pager,
@@ -331,7 +343,8 @@ function placeTable(
     const heights = row.cells.map((cell) =>
       blockHeight(cell.blocks, Math.max(cell.widthPt - CELL_PADDING * 2, 1), fonts, page),
     );
-    const rowHeight = Math.max(...heights, 0) + CELL_PADDING * 2;
+    const naturalHeight = Math.max(...heights, 0) + CELL_PADDING * 2;
+    const rowHeight = resolveRowHeight(row, naturalHeight);
 
     pager.ensure(rowHeight);
     const top = pager.y;
@@ -351,14 +364,22 @@ function placeTable(
       );
 
       const shift = top + CELL_PADDING - page.marginTopPt;
+      // A line whose baseline sits past the row keeps the card's geometry by being dropped.
+      const floor = top + rowHeight - CELL_PADDING;
+
       for (const text of inner.pages[0]!.texts) {
-        pager.current.texts.push({ ...text, baselinePt: text.baselinePt + shift });
+        const baselinePt = text.baselinePt + shift;
+        if (baselinePt > floor) pager.clipped = true;
+        else pager.current.texts.push({ ...text, baselinePt });
       }
       for (const rect of inner.pages[0]!.rects) {
-        pager.current.rects.push({ ...rect, yPt: rect.yPt + shift });
+        const yPt = rect.yPt + shift;
+        if (yPt + rect.heightPt <= floor) pager.current.rects.push({ ...rect, yPt });
       }
       for (const line of inner.pages[0]!.lines) {
-        pager.current.lines.push({ ...line, y1: line.y1 + shift, y2: line.y2 + shift });
+        const y1 = line.y1 + shift;
+        const y2 = line.y2 + shift;
+        if (Math.max(y1, y2) <= floor) pager.current.lines.push({ ...line, y1, y2 });
       }
 
       x += cell.widthPt;
@@ -432,5 +453,6 @@ export function paginate(document: LayoutDocument, fonts: FontLookup): Paginated
     page: document.page,
     pages: pager.pages,
     overflowed: pager.overflowed || contentHeight(document.page) <= 0,
+    clipped: pager.clipped,
   };
 }

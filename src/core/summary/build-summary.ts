@@ -23,6 +23,7 @@ export function buildSummary({ sourceRowCount, identification, mapping, group }:
     placeholderCounts: { mergeField: 0, textToken: 0 },
     unsupportedPdfFeatures: [],
     incompleteRecords: [],
+    clippedMembers: [],
     detectedLayout: null,
   };
 }
