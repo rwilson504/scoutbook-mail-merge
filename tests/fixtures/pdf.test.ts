@@ -1,10 +1,50 @@
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
+import { PDFDocument, PDFName } from 'pdf-lib';
 import { parseLayout } from '../../src/core/ooxml/layout/index.js';
 import { renderPdf } from '../../src/adapters/pdf/render-pdf.js';
 import { fontFileName } from '../../src/adapters/pdf/load-fonts.js';
 import type { FontStyle } from '../../src/core/ooxml/font-map.js';
+
+/** Every embedded TrueType file the first page's fonts point at, decompressed. */
+function embeddedFontFiles(pdf: PDFDocument): Uint8Array[] {
+  const page = pdf.getPages()[0]!;
+  const fonts = page.node.normalizedEntries().Font;
+  const seen = new Set<string>();
+  const files: Uint8Array[] = [];
+
+  for (const [, ref] of fonts.entries()) {
+    if (seen.has(String(ref))) continue;
+    seen.add(String(ref));
+
+    const font = pdf.context.lookup(ref) as unknown as { get(k: PDFName): unknown };
+    const descendants = font.get(PDFName.of('DescendantFonts')) as
+      | { asArray(): unknown[] }
+      | undefined;
+    if (!descendants) continue;
+
+    const descendant = pdf.context.lookup(descendants.asArray()[0] as never) as unknown as {
+      get(k: PDFName): unknown;
+    };
+    const descriptor = pdf.context.lookup(
+      descendant.get(PDFName.of('FontDescriptor')) as never,
+    ) as unknown as { get(k: PDFName): unknown };
+    const file = pdf.context.lookup(descriptor.get(PDFName.of('FontFile2')) as never) as unknown as {
+      getContents(): Uint8Array;
+    };
+
+    const raw = Buffer.from(file.getContents());
+    try {
+      files.push(new Uint8Array(inflateSync(raw)));
+    } catch {
+      files.push(new Uint8Array(raw));
+    }
+  }
+
+  return files;
+}
 
 /** The browser fetches these from the app's own origin; here they come off disk. */
 const carlito = async (style: FontStyle): Promise<Uint8Array> =>
@@ -63,6 +103,19 @@ describe('PDF rendering (T075)', () => {
 
     expect(asText(bytes)).toContain('/FontFile2');
     expect(asText(bytes)).toMatch(/Carlito/);
+  });
+
+  it('embeds the font whole, because subsetting silently drops glyph outlines', async () => {
+    const { bytes } = await render(para('Aiden', '', '<w:rPr><w:rFonts w:ascii="Calibri"/></w:rPr>'));
+
+    const pdf = await PDFDocument.load(bytes);
+    const embedded = embeddedFontFiles(pdf);
+    const source = await carlito('regular');
+
+    // pdf-lib's subsetter produces a Carlito subset whose text still extracts correctly but
+    // renders nearly blank, so the whole file must go in. Byte equality is what pins that.
+    expect(embedded).toHaveLength(1);
+    expect(Buffer.from(embedded[0]!).equals(Buffer.from(source))).toBe(true);
   });
 
   it('spans several pages when the content does', async () => {

@@ -12,14 +12,27 @@ function readCMap(cmap: string): Map<string, string> {
   }
 
   for (const block of cmap.match(/beginbfrange([\s\S]*?)endbfrange/g) ?? []) {
-    const pattern = /<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]+)>/g;
-    for (const [, lo, hi, start] of block.matchAll(pattern)) {
+    // Word-form: <lo> <hi> <start>
+    const words = /<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]+)>/g;
+    for (const [, lo, hi, start] of block.matchAll(words)) {
       const from = Number.parseInt(lo!, 16);
       const to = Number.parseInt(hi!, 16);
       const base = Number.parseInt(start!, 16);
 
       for (let code = from; code <= to; code += 1) {
         map.set(code.toString(16).padStart(lo!.length, '0'), String.fromCodePoint(base + code - from));
+      }
+    }
+
+    // Array-form: <lo> <hi> [ <v1> <v2> ... ], which pdf-lib emits for non-contiguous runs.
+    const arrays = /<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]+)>\s*\[([^\]]*)\]/g;
+    for (const [, lo, , values] of block.matchAll(arrays)) {
+      const from = Number.parseInt(lo!, 16);
+      let offset = 0;
+
+      for (const [, value] of values!.matchAll(/<([0-9a-fA-F]*)>/g)) {
+        map.set((from + offset).toString(16).padStart(lo!.length, '0'), fromUtf16(value!));
+        offset += 1;
       }
     }
   }
@@ -101,7 +114,9 @@ export async function pdfText(bytes: Uint8Array): Promise<string[]> {
 
       for (let i = 0; i < hex.length; i += 4) {
         const code = hex.slice(i, i + 4).toLowerCase();
-        out += current?.get(code) ?? '';
+        // A glyph with no ToUnicode entry — a ligature, typically — draws fine but cannot be
+        // read back. Marked rather than dropped, so extraction never silently loses text.
+        out += current?.get(code) ?? '\uFFFD';
       }
       out += ' ';
     }

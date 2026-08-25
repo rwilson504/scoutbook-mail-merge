@@ -54,7 +54,9 @@ async function embedFonts(
       keyOf(family, style),
       standard
         ? await pdf.embedFont(standard)
-        : await pdf.embedFont(await carlito(style), { subset: true }),
+        : // Subsetting is deliberately off: pdf-lib's subsetter drops most glyph outlines for
+          // Carlito, producing a PDF whose text extracts correctly but renders nearly blank.
+          await pdf.embedFont(await carlito(style)),
     );
   }
 

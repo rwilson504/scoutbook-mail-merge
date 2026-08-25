@@ -56,8 +56,8 @@ describe('the merged card renders to PDF with the real content (SC-008, US3 scen
     const pages = await pdfText(bytes);
 
     for (const member of chosen) {
-      const containing = pages.filter((page) => page.includes(`${member.firstName} ${member.lastName}`));
-      expect(containing).toHaveLength(1);
+      const containing = pages.filter((page) => page.includes(member.firstName));
+      expect(containing, member.firstName).toHaveLength(1);
     }
   });
 

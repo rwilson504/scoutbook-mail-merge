@@ -294,6 +294,40 @@ describe('line breaking and pagination (T074)', () => {
     expect(widest).toBeLessThanOrEqual(612 - 72 + 0.001);
   });
 
+  it('keeps every character when it breaks a long word', () => {
+    const word = 'w'.repeat(200);
+    const result = paginate(doc(para(run(word))), fonts);
+    const drawn = result.pages.flatMap((p) => p.texts).map((t) => t.text).join('');
+
+    expect(drawn).toBe(word);
+  });
+
+  it('keeps every character of a word that only just overflows', () => {
+    // 468pt of content width at 5pt per character is 93 characters per line.
+    for (const length of [92, 93, 94, 95, 186, 187]) {
+      const word = 'w'.repeat(length);
+      const result = paginate(doc(para(run(word, '<w:rPr><w:sz w:val="20"/></w:rPr>'))), fonts);
+      const drawn = result.pages.flatMap((p) => p.texts).map((t) => t.text).join('');
+
+      expect(drawn, `length ${length}`).toBe(word);
+    }
+  });
+
+  it('keeps every character of a wrapped two-word line', () => {
+    const text = 'Felix Northcott';
+    const result = paginate(
+      doc(
+        `<w:tbl><w:tblGrid><w:gridCol w:w="2660"/></w:tblGrid><w:tr><w:tc>${para(
+          run(text, '<w:rPr><w:b/><w:sz w:val="32"/></w:rPr>'),
+        )}</w:tc></w:tr></w:tbl>`,
+      ),
+      fonts,
+    );
+    const drawn = result.pages.flatMap((p) => p.texts).map((t) => t.text).join('');
+
+    expect(drawn.replace(/\s+/g, '')).toBe(text.replace(/\s+/g, ''));
+  });
+
   it('draws a rule under underlined text', () => {
     const result = paginate(doc(para(run('x', '<w:rPr><w:u w:val="single"/></w:rPr>'))), fonts);
 

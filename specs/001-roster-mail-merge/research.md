@@ -244,6 +244,24 @@ The four Carlito files are fetched from the app's own origin the first time a PD
 bundled into the main script, and only the styles a template actually uses are loaded — no CDN and no
 third-party provider (FR-022, FR-025).
 
+**Subsetting is off, and must stay off.** pdf-lib's `embedFont(..., { subset: true })` produces a
+Carlito subset that passes every structural check — the glyph ids the content references all exist,
+none has an empty outline, and the text still extracts correctly through the ToUnicode CMap — yet
+renders nearly blank, with most letters missing. The ToUnicode map stays self-consistent with the
+broken subset, which is exactly why text extraction cannot detect it; only rasterizing the page
+shows it. This is the risk this section already flagged, now confirmed for this font. Embedding the
+whole file costs about 1 MB for a fifteen-page document, which is the right trade against output
+that looks corrupt. A fixture test pins it by asserting the embedded font bytes equal the source
+file.
+
+**Known limitation — ligatures are not searchable.** fontkit applies Carlito's OpenType ligatures
+when pdf-lib encodes text, so a name like *Northcott* draws its final `tt` as one glyph. pdf-lib
+writes no ToUnicode entry for a ligature glyph, so the word renders correctly but copies and
+searches as *Northco*. This is a shortfall against the "selectable, searchable" claim above, it
+affects copy and search only rather than what is printed, and pdf-lib exposes no way to disable
+shaping. The test helper marks an unmapped glyph with U+FFFD so extraction can never lose text
+silently.
+
 ---
 
 ## R9. Determinism
