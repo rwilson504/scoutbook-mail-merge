@@ -59,6 +59,9 @@ loaded file and are therefore report-derived.
 6. Clearing removes the key entirely and returns the session to defaults (FR-033).
 7. Storage is never presented as saved work. The page states up front that these are conveniences
    kept in browser storage that disappear when browser data is cleared (FR-028a, FR-032).
+8. When the browser refuses storage, that same up-front notice says so instead — nothing is stored
+   and every visit starts from the defaults. The page never claims to keep choices it cannot keep
+   (FR-028a, FR-031, SC-013).
 
 ## Verification
 

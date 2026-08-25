@@ -33,6 +33,15 @@ workbook, and merge against a Word template to produce DOCX and PDF. Interface: 
   a browser and are assumed to be online; offline operation was never a goal. The requirement is
   that every asset loads from the app's own origin and no report data leaves the device — verified
   by intercepting outbound requests, not by disabling the network (FR-025, SC-007, Constitution V).
+- Q: When the browser refuses to let the app store anything, what should the notice at the top of
+  the page say? → A: Swap the wording rather than leaving it inaccurate or hiding it — say this
+  browser will not let the app remember choices, so nothing is stored and every visit starts from
+  the defaults (FR-028a).
+- Q: If part of the app fails to download mid-session, should the app say so plainly instead of
+  blaming the file the leader just picked? → A: Yes — distinguish the two. A failure to load part of
+  the app says the connection was interrupted and invites a reload; the file error stays for files
+  that genuinely cannot be read. Observed in testing: a dropped connection reported "That file could
+  not be read as a Word document" for a perfectly good template (FR-024a).
 
 ### Session 2026-08-24
 
@@ -489,6 +498,9 @@ on defaults.
   MUST discard all loaded member data.
 - **FR-024**: The app MUST NOT display member field values in error or diagnostic messages; it MUST
   identify problem records by row position instead.
+- **FR-024a**: When the app fails to load part of itself — for example because the leader's
+  connection dropped — it MUST say the connection was interrupted and invite a reload, and MUST NOT
+  attribute the failure to the file the leader supplied.
 - **FR-025**: The app MUST NOT depend on any third-party or remote service at runtime, and MUST load
   every asset it needs from its own origin. The app is used in a browser and is NOT required to keep
   working with the network switched off.
@@ -507,7 +519,10 @@ on defaults.
   in the spreadsheet. The app MUST write only when the leader changes one of these choices, so
   opening the app or loading a report leaves nothing behind.
 - **FR-028a**: The app MUST state at the top of the page, before any report is loaded, that it keeps
-  these choices in browser storage and that they disappear when browser data is cleared. The notice
+  these choices in browser storage and that they disappear when browser data is cleared. When the
+  browser refuses storage, the notice MUST instead say that this browser will not let the app
+  remember choices, so nothing is stored and every visit starts from the defaults — the page MUST
+  NOT claim to store choices it cannot store. The notice
   MUST be visible without scrolling and MUST NOT require dismissal to continue.
 - **FR-029**: The app MUST NOT store any value that originated in a loaded report — including names,
   addresses, item names, member counts, source filenames, and manual column mappings.
