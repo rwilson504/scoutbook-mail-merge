@@ -35,7 +35,7 @@ export function ChooseTemplate({ reportTypeId, templateName, onTemplate }: Props
 
   return (
     <section>
-      <h2>6. Choose a Word template</h2>
+      <h2>7. Choose a Word template</h2>
 
       {starters.length > 0 ? (
         <>

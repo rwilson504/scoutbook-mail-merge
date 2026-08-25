@@ -10,7 +10,7 @@ export function Preferences({ available, stored, onRemember, onClear }: Props) {
   if (!available) {
     return (
       <section>
-        <h2>9. Remembering your choices</h2>
+        <h2>Remembering your choices</h2>
         <p>
           This browser will not let the app remember anything, so your choices start from the
           defaults each visit. Everything else works exactly the same.
@@ -21,7 +21,7 @@ export function Preferences({ available, stored, onRemember, onClear }: Props) {
 
   return (
     <section>
-      <h2>9. Remembering your choices</h2>
+      <h2>Remembering your choices</h2>
       <p>
         The app can remember which formats you pick, whether you want one document or one per
         member, which starter template you used, and which spreadsheet columns you include. That is

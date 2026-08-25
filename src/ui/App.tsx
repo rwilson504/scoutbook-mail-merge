@@ -384,7 +384,7 @@ export function App() {
           {inspection && (
             <>
               <section>
-                <h2>7. Check the template</h2>
+                <h2>8. Check the template</h2>
                 <p>
                   Layout: <strong>{inspection.layout === 'record-block' ? 'several members per sheet' : 'one member per page'}</strong>.
                   Found {inspection.placeholderCounts.mergeField} Word merge{' '}
@@ -432,7 +432,7 @@ export function App() {
               </section>
 
               <section>
-                <h2>8. Produce documents</h2>
+                <h2>9. Produce documents</h2>
 
                 <fieldset>
                   <legend>Format</legend>

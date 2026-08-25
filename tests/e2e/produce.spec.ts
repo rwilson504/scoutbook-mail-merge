@@ -1,0 +1,50 @@
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { expect, test } from '@playwright/test';
+import { findStarter } from '../../src/templates/index.js';
+import { FIXTURE_PATH } from './helpers.js';
+
+let STARTER = '';
+
+test.beforeAll(() => {
+  STARTER = join(mkdtempSync(join(tmpdir(), 'smm-')), 'award-cards.docx');
+  writeFileSync(STARTER, findStarter('purchase-order-award-card')!.build());
+});
+
+/**
+ * Produces a real PDF in a real browser. The font files are fetched from the app's own origin, so
+ * this is what catches a Content-Security-Policy that forbids fetch.
+ */
+test('produces a PDF from an uploaded template (US3, FR-016)', async ({ page }) => {
+  const blocked: string[] = [];
+  page.on('console', (m) => {
+    if (m.type() === 'error' && /Content Security Policy/i.test(m.text())) blocked.push(m.text());
+  });
+
+  await page.goto('.');
+  await page.setInputFiles('input[type="file"]', FIXTURE_PATH);
+  await page.locator('input[type="file"]').nth(1).setInputFiles(STARTER);
+
+  await expect(page.getByRole('heading', { name: /Check the template/ })).toBeVisible();
+  await page.getByRole('radio', { name: 'PDF', exact: true }).check();
+
+  const download = page.waitForEvent('download', { timeout: 60_000 });
+  await page.getByRole('button', { name: /Download merged output/ }).click();
+
+  expect((await download).suggestedFilename()).toBe('merged.pdf');
+  expect(blocked).toEqual([]);
+});
+
+test('produces a Word document from the same template', async ({ page }) => {
+  await page.goto('.');
+  await page.setInputFiles('input[type="file"]', FIXTURE_PATH);
+  await page.locator('input[type="file"]').nth(1).setInputFiles(STARTER);
+
+  await expect(page.getByRole('heading', { name: /Check the template/ })).toBeVisible();
+
+  const download = page.waitForEvent('download', { timeout: 60_000 });
+  await page.getByRole('button', { name: /Download merged output/ }).click();
+
+  expect((await download).suggestedFilename()).toBe('merged.docx');
+});
