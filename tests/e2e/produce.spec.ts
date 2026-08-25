@@ -27,6 +27,13 @@ test('produces a PDF from an uploaded template (US3, FR-016)', async ({ page }) 
   await page.locator('input[type="file"]').nth(1).setInputFiles(STARTER);
 
   await expect(page.getByRole('heading', { name: /Check the template/ })).toBeVisible();
+
+  // The supported set is published where a template is being checked (FR-016a).
+  const supported = page.getByText('What the PDF can reproduce from your template');
+  await expect(supported).toBeVisible();
+  await supported.click();
+  await expect(page.getByText('Row height, both "at least" and "exactly"')).toBeVisible();
+
   await page.getByRole('radio', { name: 'PDF', exact: true }).check();
 
   const download = page.waitForEvent('download', { timeout: 60_000 });

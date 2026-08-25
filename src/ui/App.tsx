@@ -3,6 +3,7 @@ import { parseCsvFile } from '../adapters/csv/parse-csv.js';
 import { writeWorkbook } from '../adapters/workbook/write-workbook.js';
 import type { TemplateInspection } from '../adapters/docx/inspect-template.js';
 import type { LayoutWarning } from '../core/ooxml/layout/types.js';
+import { SUPPORTED_PDF_FEATURES } from '../core/ooxml/layout/supported.js';
 import {
   findClippedMembers,
   inspectForPdfLazily,
@@ -487,6 +488,25 @@ export function App() {
                     </ul>
                   </div>
                 )}
+
+                {/* Published so a template can be built to fit the renderer, not corrected after (FR-016a). */}
+                <details className="supported">
+                  <summary>What the PDF can reproduce from your template</summary>
+                  <p>
+                    Anything outside this list is named above before a PDF is produced, so you can
+                    simplify the template first.
+                  </p>
+                  {SUPPORTED_PDF_FEATURES.map((group) => (
+                    <div key={group.area}>
+                      <h3>{group.area}</h3>
+                      <ul>
+                        {group.features.map((feature) => (
+                          <li key={feature.element}>{feature.label}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </details>
               </section>
 
               <section>
