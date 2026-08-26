@@ -225,7 +225,7 @@ then clear device storage and confirm a full run still completes on defaults.
 - [ ] T102 [P] Update README.md with the workflow, supported reports, and template authoring pointers
 - [ ] T103 Review bundle size and lazy-load the docx and pdf adapters in src/ui/steps/Output.tsx
 - [X] T104 [P] Run an accessibility pass over the wizard in src/ui/. Mechanical rather than by eye: tests/e2e/accessibility.spec.ts runs axe against WCAG 2.1 A and AA on the first screen, the fully loaded wizard, and the phone guidance screen, and adds a file-input labelling check and a keyboard-reachability check. Found and fixed one critical violation — the report CSV input had no label, so a screen reader announced it as nothing but "file upload button"
-- [ ] T105 Run the scale check of 500 members across all formats under 60 seconds
+- [X] T105 Run the scale check for SC-003's combined-document clause. Measured 2026-08-26 over a synthetic 500-member × 6-item report: parse+pipeline 35 ms, xlsx 69 ms, combined docx 222 ms, combined pdf 3,988 ms, plus 50 per-member docx and the archive at 4,255 ms cumulative — well inside 60 seconds, with PDF about 93% of it. SC-003's per-member clause is NOT covered here and is tracked by T143; the same run is what exposed it
 - [ ] T106 Verify the production build at the deployed base path per quickstart.md Scenario 11
 - [ ] T107 Run all quickstart.md scenarios 1 through 11 and record results
 
@@ -355,4 +355,25 @@ already tracked or satisfied: FR-025 and SC-007 pass under their new wording via
 tests/e2e/network.spec.ts, FR-028a is T132, FR-034 is T133, FR-016a was T131.
 
 - [X] T134 Tell the leader when part of the app failed to download rather than blaming their file — an interrupted connection currently reports "That file could not be read as a Word document" — by distinguishing a chunk-load failure from an unreadable file in both adapter catch blocks, in src/ui/App.tsx and src/ui/messages.ts per FR-024a (missing)
+
+## Phase 12: Per-member PDF weight
+
+Appended after the 2026-08-26 clarification (FR-015c, SC-015, SC-016) and R16. Measured: one
+per-member PDF is 0.9 MB and 347 ms, so 500 members is roughly 448 MB held in the tab and ~173
+seconds. SC-003's per-member clause fails on both counts, and size is the harder wall — a ~420 MB
+archive is very likely enough to kill the browser tab.
+
+T136 gates everything after it. R8 records that pdf-lib's subsetter rendered nearly blank while
+passing every structural check, so no subsetting change may be trusted until the harness has been
+shown to fail on known-bad input.
+
+- [ ] T135 Add the page-rasterizing test dependency, exact-pinned as a devDependency and never shipped to the browser, in package.json per plan.md Constitution Check and R16
+- [ ] T136 BLOCKING — Build the rendered-page comparison harness, then prove it by feeding it a deliberately broken subset (pdf-lib's own `subset: true` output, which R8 recorded as rendering nearly blank while validating cleanly and extracting correct text) and confirming the harness FAILS on it. A harness that has never failed on known-bad input is not evidence and MUST NOT be relied on by T137, in tests/ per SC-016 and R16
+- [ ] T137 Subset the Carlito bytes with fontkit before pdf-lib sees them and embed the result with `subset: false`, leaving pdf-lib's role unchanged. If T136's comparison cannot show the result pixel-identical, abandon the change, keep whole-font embedding, and record that FR-015c's warning is permanent rather than interim, in src/adapters/pdf/render-pdf.ts and src/adapters/pdf/load-fonts.ts per SC-015 and R16
+- [ ] T138 Update the fixture test asserting the embedded font bytes equal the source file — it pins today's whole-font behaviour and will fail by design once T137 lands — so it pins whatever rule actually ships, in tests/fixtures/pdf.test.ts per SC-015
+- [ ] T139 Confirm subsetting is deterministic: two runs over one fixture must still produce byte-identical PDFs, since a subsetter that orders glyphs by hash would break SC-004 silently, in tests/ per SC-004
+- [ ] T140 Assert per-member PDF size in the scale test so SC-015 cannot regress unnoticed — it currently guards time only, and size is the constraint that actually bites, in tests/fixtures/scale.test.ts per SC-015
+- [ ] T141 Warn before producing per-member PDFs for a roster large enough to be impractical: give the rough size and time, offer the combined PDF, and still let the leader continue. Derive the threshold from the measured per-file size rather than picking a round number, in src/ui/ per FR-015c
+- [ ] T142 Cover the FR-015c warning end to end — that it appears above the threshold, stays away below it, offers the combined alternative, and does not block a leader who continues — in tests/e2e/ per FR-015c
+- [ ] T143 Re-measure the per-member path at 500 members after T137 and record the figures, ticking SC-003's second clause only if it genuinely finishes inside 60 seconds, in tests/fixtures/scale.test.ts per SC-003
 
