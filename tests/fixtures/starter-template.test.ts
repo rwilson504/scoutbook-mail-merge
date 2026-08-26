@@ -81,13 +81,43 @@ describe('starter templates', () => {
 
     for (const [index, row] of rows.entries()) {
       const itemCell = [...row.matchAll(/<w:tc>[\s\S]*?<\/w:tc>/g)].map((c) => c[0])[1]!;
-      const paragraphs = [...itemCell.matchAll(/<w:p>[\s\S]*?<\/w:p>|<w:p\/>/g)].map((p) =>
-        p[0].replace(/<[^>]+>/g, ''),
+      const paragraphs = [...itemCell.matchAll(/<w:p>[\s\S]*?<\/w:p>|<w:p\/>/g)].map((p) => p[0]);
+
+      // The awards all share one paragraph, plus the single closing-tag paragraph the layout forces.
+      expect(paragraphs).toHaveLength(2);
+
+      const awards = paragraphs[0]!;
+      expect((awards.match(/<w:br\/>/g) ?? [])).toHaveLength(chosen[index]!.items.length);
+      expect(awards).not.toMatch(/<w:t[^>]*><\/w:t>/);
+    }
+  });
+
+  /**
+   * Regression guard for a defect found by eye, not by any test here: the item loop used to close
+   * in the 1pt CLOSER paragraph, and the merge engine gives every repetition after the first the
+   * closing paragraph's properties — so awards 2..n were drawn on top of each other. The structural
+   * tests passed throughout (T145, FR-013b).
+   */
+  it('never renders an award on a paragraph with a fixed line height (FR-013b)', async () => {
+    const { members } = runSample();
+    const busiest = [...members].sort((a, b) => b.items.length - a.items.length)[0]!;
+    expect(busiest.items.length).toBeGreaterThan(1);
+
+    const inspection = await inspectTemplate(findStarter('purchase-order-award-card')!.build());
+    const xml = strFromU8(
+      unzipSync(await mergeCombined(inspection, [busiest]))['word/document.xml']!,
+    );
+
+    for (const match of xml.matchAll(/<w:p>[\s\S]*?<\/w:p>/g)) {
+      const paragraph = match[0];
+      const text = [...paragraph.matchAll(/<w:t[^>]*>([\s\S]*?)<\/w:t>/g)]
+        .map((t) => t[1])
+        .join('');
+      const carriesAnAward = busiest.items.some(
+        (item) => item.name.length > 3 && text.includes(item.name.slice(0, 12)),
       );
 
-      // Heading, one line per item, and the single closing-tag paragraph the layout forces.
-      expect(paragraphs).toHaveLength(chosen[index]!.items.length + 2);
-      expect(paragraphs.slice(0, -1).filter((t) => t === '')).toEqual([]);
+      if (carriesAnAward) expect(paragraph).not.toMatch(/w:lineRule="(exact|atLeast)"/);
     }
   });
 

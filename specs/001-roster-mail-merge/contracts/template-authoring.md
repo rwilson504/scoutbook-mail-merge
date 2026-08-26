@@ -37,6 +37,12 @@ Repeats once per item a member earned (FR-013a). Open with `{#items}`, close wit
 A member with one item and a member with twelve both render correctly, with no stray empty entries
 (FR-013b).
 
+**Keep the whole loop in one paragraph.** When `{#items}` and `{/items}` sit in different
+paragraphs, every repetition after the first takes the *closing* paragraph's formatting rather than
+the opening one's. If the two paragraphs are spaced differently, awards two onward are laid out to
+the wrong rule — and where the closing paragraph fixes an exact line height, they are drawn on top
+of one another. Use a line break inside the loop when you want one item per line.
+
 ## Record block
 
 Repeats once per member, so several cards fit on one sheet (FR-013c). Open with `{#members}`, close

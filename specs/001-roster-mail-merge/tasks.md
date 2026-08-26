@@ -377,3 +377,36 @@ shown to fail on known-bad input.
 - [X] T142 Cover the FR-015c warning end to end — that it appears above the threshold, stays away below it, offers the combined alternative, and does not block a leader who continues — in tests/e2e/ per FR-015c. tests/e2e/size-warning.spec.ts, four tests: warns with a size and a time for a 60-member report; switching to combined clears it; Word-only per-member output is never warned about and still downloads its archive; the 42-member sample stays below the threshold and sees nothing
 - [ ] T143 Re-measure the per-member path at 500 members after T137 and record the figures, ticking SC-003's second clause only if it genuinely finishes inside 60 seconds, in tests/fixtures/scale.test.ts per SC-003. BLOCKED on T137, which did not ship. As it stands the per-member path is ~173 s and ~449 MB for 500 members, so SC-003's second clause is unmet by design rather than by neglect — the leader is warned first (FR-015c, T141). Nothing to re-measure until subsetting works
 
+## Phase 13: Defect — overlapping items on the award card
+
+Found by eye in the merged Word output on 2026-08-26: every award after the first is drawn on top of
+the one before it. No spec change — FR-013b already requires an item list to render correctly for a
+member with many items, and text stacked on itself is not that.
+
+Cause, from dumping the merged document.xml for the busiest sample scout (12 items): the starter
+puts `{#items}` in one paragraph and `{/items}` in the next, and the merge engine gives every
+repetition after the first the *closing* paragraph's properties. That closing paragraph is CLOSER,
+which sets `w:line="20" w:lineRule="exact"` — a 1pt locked line height — so items 2..n each get a
+1pt line. contracts/template-authoring.md already documents the safe shape, with the whole loop on
+one line; the starter we ship broke its own contract.
+
+- [X] T144 Keep the item loop inside a single paragraph so every award keeps the same line height, one award per line, in src/templates/purchase-order-award-card.ts per FR-013b. The loop now opens and closes inside one paragraph, with a `<w:br/>` before each label; CLOSER holds only `{/members}` and carries a comment saying nothing that repeats may share it. Verified on the busiest sample scout: one paragraph, 12 breaks for 12 items, no fixed line rule
+- [X] T145 Assert that every award paragraph in a merged multi-item card shares the same spacing, so a paragraph-property leak cannot return unnoticed, in tests/fixtures/ per FR-013b. Added to starter-template.test.ts: no paragraph carrying award text may use `w:lineRule="exact"` or `"atLeast"`. The neighbouring "leaves no blank line between items" test had to be rewritten too — it asserted `items.length + 2` paragraphs, pinning the broken structure, and passed the whole time the output was visibly wrong
+- [X] T146 Warn template authors that splitting an item loop across paragraphs with different spacing corrupts every repetition after the first, in specs/001-roster-mail-merge/contracts/template-authoring.md per FR-013b. Added under the item list section, naming the exact-line-height case as the one that draws awards on top of each other
+- [X] T147 Confirm by eye that a merged card renders one award per line in both the Word output and the PDF, since the structural checks passed throughout while the output was visibly broken, per FR-013b and SC-016. PDF confirmed by rendering a four-card sheet (12, 10, 10, 10 items) and looking at it: every award on its own line, none overlapping, all within the card. The Word output cannot be rendered here, so it is confirmed only structurally — the awards no longer sit on a fixed-line-height paragraph, which is what Word was honouring and the PDF was not. Ask the reporter to re-check in Word
+
+## Phase 14: Defect — the PDF ignores fixed line spacing
+
+Found while fixing T144. src/core/ooxml/layout/paragraphs.ts reduces `w:line` to a multiplier and
+comments that "the fixed rules are handled by the renderer", but sets `lineSpacing: 1` for both
+`exact` and `atLeast`, and nothing anywhere else reads `w:line`. So Word honoured the 1pt exact line
+height and drew the awards on top of each other, while the PDF ignored it and looked fine.
+
+That disagreement is the actual defect: FR-016 requires the PDF reproduce the supported set exactly,
+and SUPPORTED_PDF_FEATURES publishes `w:spacing` as "Space before and after, and line spacing"
+without qualification (FR-016a). Whether to implement the fixed rules or narrow the published claim
+and warn is a requirements question, so it goes to `/speckit-clarify` before any code changes.
+
+- [ ] T148 Settle whether the PDF should implement `w:lineRule` exact and atLeast, or publish line spacing as automatic-only and warn on the fixed rules, via `/speckit-clarify` per FR-016, FR-016a, FR-016b
+- [ ] T149 Correct the false comment in src/core/ooxml/layout/paragraphs.ts that says the fixed line rules are handled by the renderer, whichever way T148 goes, per FR-016
+

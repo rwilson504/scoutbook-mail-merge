@@ -11,6 +11,11 @@ function run(text: string, properties = ''): string {
   return `<w:r>${properties}<w:t xml:space="preserve">${text}</w:t></w:r>`;
 }
 
+/** Starts a new line inside the current paragraph rather than starting a new one. */
+function lineRun(text: string, properties = ''): string {
+  return `<w:r>${properties}<w:br/><w:t xml:space="preserve">${text}</w:t></w:r>`;
+}
+
 function para(content: string, properties = ''): string {
   return `<w:p>${properties}${content}</w:p>`;
 }
@@ -25,8 +30,12 @@ const TIGHT = '<w:pPr><w:spacing w:before="0" w:after="0"/></w:pPr>';
 
 /**
  * `{/members}` has to sit in the second cell for the row to repeat, so one paragraph always
- * survives the merge holding nothing but closing tags. Kept at 1pt with no spacing so the
+ * survives the merge holding nothing but the closing tag. Kept at 1pt with no spacing so the
  * card pays almost nothing for it.
+ *
+ * Nothing that repeats may share this paragraph. The merge engine gives every repetition after the
+ * first the *closing* paragraph's properties, so an item loop closing here would put every award
+ * after the first on a 1pt line, stacked on the one before it (FR-013b).
  */
 const CLOSER =
   '<w:pPr><w:spacing w:before="0" w:after="0" w:line="20" w:lineRule="exact"/>' +
@@ -61,9 +70,13 @@ ${cell(
 )}
 ${cell(
   5040,
-  para(run('Earned', HEADING_STYLE), TIGHT) +
-    para(run('{#items}') + run('{label}', ITEM_STYLE), TIGHT) +
-    para(run('{/items}') + run('{/members}'), CLOSER),
+  para(
+    run('Earned', HEADING_STYLE) +
+      run('{#items}') +
+      lineRun('{label}', ITEM_STYLE) +
+      run('{/items}'),
+    TIGHT,
+  ) + para(run('{/members}'), CLOSER),
 )}
 </w:tr>
 </w:tbl>
