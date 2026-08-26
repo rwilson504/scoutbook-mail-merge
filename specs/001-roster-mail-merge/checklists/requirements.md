@@ -49,3 +49,6 @@
   items still pass. SC-016 was reworded during that pass — its first draft named the rendering and
   font-embedding mechanics, which would have failed "success criteria are technology-agnostic"; it
   now states the visual outcome and leaves the mechanism to the plan.
+- Re-validated again 2026-08-26 after the fixed-line-spacing clarifications (FR-016e, FR-016f). All
+  16 items still pass. Both are stated as printed-page outcomes — a line grows or holds its height,
+  and overlapping text is named before output — so neither names a rendering mechanism.

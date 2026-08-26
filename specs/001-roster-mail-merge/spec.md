@@ -14,6 +14,18 @@ workbook, and merge against a Word template to produce DOCX and PDF. Interface: 
 
 ### Session 2026-08-26
 
+- Q: Should the PDF reproduce Word's fixed line-height rules, or should the app say plainly that it
+  only supports automatic line spacing and warn when a template uses a fixed rule? → A: Reproduce
+  both — "at least" grows the line, "exactly" holds it — mirroring the row-height rules already in
+  FR-016c. Found because the two disagreed silently: Word honoured a 1pt exact line height and drew
+  every award on top of the one before it, while the PDF ignored the rule and looked correct
+  (FR-016e).
+- Q: When a template sets a line height too small for its own text, should the PDF let the lines
+  overlap exactly as Word does, or refuse to overlap and tell the leader instead? → A: Reproduce the
+  overlap exactly as Word does, and name the affected members before producing anything — the same
+  treatment FR-016d already gives a clipped row. A PDF that quietly reads better than the Word file
+  is the failure being fixed here, not the remedy (FR-016f).
+
 - Q: When a leader asks for one PDF per member and the roster is large enough that the download would
   run to hundreds of megabytes, what should the app do? → A: Warn above a stated threshold — say
   roughly how large and how long it will be, offer the combined PDF instead, and let the leader
@@ -496,6 +508,15 @@ on defaults.
 - **FR-016d**: When content does not fit a row held to an exact height, the app MUST clip it to the
   row and MUST name the affected members before producing the PDF, identifying them by member
   rather than by the content that was cut.
+- **FR-016e**: The PDF MUST reproduce a line height set in the template, following the same rule
+  Word applies: a line set to grow to at least a height MUST grow when its content needs more room,
+  and a line set to an exact height MUST keep that height regardless of content. The app MUST NOT
+  silently substitute automatic spacing for either rule, because a template that looks correct in
+  the PDF would then print differently from Word.
+- **FR-016f**: When a line held to an exact height is too small for its own text, the app MUST
+  reproduce the resulting overlap rather than quietly spacing the lines out, and MUST name the
+  affected members before producing the PDF, identifying them by member rather than by the text
+  that overlapped.
 - **FR-017**: The app MUST list every template placeholder it could not match to a member field
   before the merge runs.
 - **FR-017a**: The app MUST recognize both Word merge fields and typed text tokens as placeholders,
