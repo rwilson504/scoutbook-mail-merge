@@ -67,22 +67,31 @@ export async function inspectForPdfLazily(bytes: Uint8Array): Promise<readonly L
   return inspectForPdf(bytes);
 }
 
+/** Members whose card a template's fixed heights will spoil, split by how (FR-016d, FR-016f). */
+export interface UnfitMembers {
+  readonly clipped: readonly string[];
+  readonly overlapped: readonly string[];
+}
+
 /**
- * Names the members whose content will not survive an exact-height row, before any PDF is
- * produced (FR-016d). Each member is measured on its own: an exact row clips against its own
- * content, so a member that overflows does so whichever granularity the leader picked.
+ * Names the members whose content will not survive a fixed height, before any PDF is produced
+ * (FR-016d, FR-016f). Each member is measured on its own: a fixed height is judged against that
+ * member's own content, so one that overflows does so whichever granularity the leader picked.
  */
-export async function findClippedMembers(
+export async function findUnfitMembers(
   inspection: TemplateInspection,
   members: readonly MemberRecord[],
-): Promise<readonly string[]> {
+): Promise<UnfitMembers> {
   const { mergeOne } = await import('../adapters/docx/merge-docx.js');
-  const { findClippedDocuments } = await import('../adapters/pdf/docx-to-pdf.js');
+  const { findUnfitDocuments } = await import('../adapters/pdf/docx-to-pdf.js');
 
   const documents = await Promise.all(members.map((member) => mergeOne(inspection, member)));
-  const clipped = await findClippedDocuments(documents);
+  const fit = await findUnfitDocuments(documents);
 
-  return members.filter((_, index) => clipped[index]).map((member) => member.key);
+  return {
+    clipped: members.filter((_, index) => fit[index]?.clipped).map((member) => member.key),
+    overlapped: members.filter((_, index) => fit[index]?.overlapped).map((member) => member.key),
+  };
 }
 
 export async function produceOutput(

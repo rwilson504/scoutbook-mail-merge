@@ -139,6 +139,7 @@ export function parseParagraph(
   const indent = at(properties, 'w:ind');
   const lineRule = attr(spacing, 'w:lineRule');
   const line = Number.parseFloat(attr(spacing, 'w:line') ?? '');
+  const fixed = (lineRule === 'exact' || lineRule === 'atLeast') && Number.isFinite(line);
 
   return {
     kind: 'paragraph',
@@ -146,10 +147,11 @@ export function parseParagraph(
     alignment: ALIGNMENTS[attr(at(properties, 'w:jc'), 'w:val') ?? ''] ?? 'left',
     spaceBeforePt: twipsToPoints(Number.parseFloat(attr(spacing, 'w:before') ?? '0') || 0),
     spaceAfterPt: twipsToPoints(Number.parseFloat(attr(spacing, 'w:after') ?? '0') || 0),
-    // `auto` states line spacing in 240ths of a line; the fixed rules are handled by the renderer.
-    lineSpacing: Number.isFinite(line) && lineRule !== 'exact' && lineRule !== 'atLeast'
-      ? Math.max(line / 240, 0.5)
-      : 1,
+    // `auto` states line spacing in 240ths of a line; the fixed rules carry twips instead.
+    lineSpacing:
+      !fixed && Number.isFinite(line) ? Math.max(line / 240, 0.5) : 1,
+    ...(fixed ? { lineHeightPt: twipsToPoints(line) } : {}),
+    lineRule: fixed ? (lineRule as 'exact' | 'atLeast') : 'auto',
     indentLeftPt: twipsToPoints(Number.parseFloat(attr(indent, 'w:left') ?? '0') || 0),
     indentFirstLinePt: twipsToPoints(Number.parseFloat(attr(indent, 'w:firstLine') ?? '0') || 0),
     ...markerFor(properties, numbering),

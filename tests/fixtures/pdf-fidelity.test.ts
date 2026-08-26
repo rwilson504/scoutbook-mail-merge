@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { findStarter } from '../../src/templates/index.js';
 import { inspectTemplate } from '../../src/adapters/docx/inspect-template.js';
 import { mergeCombined, mergeOne } from '../../src/adapters/docx/merge-docx.js';
-import { docxToPdf, findClippedDocuments } from '../../src/adapters/pdf/docx-to-pdf.js';
+import { docxToPdf, findUnfitDocuments } from '../../src/adapters/pdf/docx-to-pdf.js';
 import { fontFileName } from '../../src/adapters/pdf/load-fonts.js';
 import type { FontStyle } from '../../src/core/ooxml/font-map.js';
 import { pdfText } from '../pdf-text.js';
@@ -110,11 +110,13 @@ describe('the award card holds one exact height (T123, FR-014c-i)', () => {
     const documents = await Promise.all(
       members.map((member) => mergeOne(inspection, member)),
     );
-    const clipped = await findClippedDocuments(documents, { carlito });
-    const affected = members.filter((_, index) => clipped[index]);
+    const fit = await findUnfitDocuments(documents, { carlito });
+    const affected = members.filter((_, index) => fit[index]!.clipped);
+    const overlapping = members.filter((_, index) => fit[index]!.overlapped);
 
     // Measured, not assumed: at 2.5in the busiest sample scout still fits.
     expect(affected).toEqual([]);
+    expect(overlapping).toEqual([]);
     expect(members.length).toBe(42);
   });
 });

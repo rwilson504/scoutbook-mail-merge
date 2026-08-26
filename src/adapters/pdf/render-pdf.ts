@@ -170,6 +170,14 @@ export interface RenderedPdf {
   readonly warnings: readonly LayoutWarning[];
   /** True when an exact-height row was too small for its content (FR-016d). */
   readonly clipped: boolean;
+  /** True when an exact-height line was too small for its own text (FR-016f). */
+  readonly overlapped: boolean;
+}
+
+/** The ways a template's fixed heights can spoil a member's card, reported together. */
+export interface ContentFit {
+  readonly clipped: boolean;
+  readonly overlapped: boolean;
 }
 
 export interface RenderOptions {
@@ -199,18 +207,19 @@ export async function renderPdf(
     pageCount: paginated.pages.length,
     warnings: resolved.document.warnings,
     clipped: paginated.clipped,
+    overlapped: paginated.overlapped,
   };
 }
 
 /**
  * Lays the documents out without producing a PDF, so the leader can be told which members lose
- * content before anything is rendered (FR-016d). The fonts are embedded once and shared, because
- * every member of one merge run draws on the same handful of faces.
+ * content before anything is rendered (FR-016d, FR-016f). The fonts are embedded once and shared,
+ * because every member of one merge run draws on the same handful of faces.
  */
-export async function findClipping(
+export async function findContentFit(
   documents: readonly LayoutDocument[],
   options: RenderOptions = {},
-): Promise<readonly boolean[]> {
+): Promise<readonly ContentFit[]> {
   if (documents.length === 0) return [];
 
   const resolved = documents.map((document) => resolveDocumentFonts(document));
@@ -226,7 +235,10 @@ export async function findClipping(
     await embedFonts(pdf, [...needed.values()], options.carlito ?? loadCarlito),
   );
 
-  return resolved.map(({ document }) => paginate(document, lookup).clipped);
+  return resolved.map(({ document }) => {
+    const paginated = paginate(document, lookup);
+    return { clipped: paginated.clipped, overlapped: paginated.overlapped };
+  });
 }
 
 /** Every generated value pdf-lib would otherwise vary run to run (R9). */

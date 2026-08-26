@@ -6,7 +6,7 @@ import type { LayoutWarning } from '../core/ooxml/layout/types.js';
 import { SUPPORTED_PDF_FEATURES } from '../core/ooxml/layout/supported.js';
 import {
   estimatePerMemberPdf,
-  findClippedMembers,
+  findUnfitMembers,
   inspectForPdfLazily,
   inspectTemplateLazily,
   needsSizeWarning,
@@ -116,6 +116,7 @@ export function App() {
   }, []);
   const [pdfWarnings, setPdfWarnings] = useState<readonly LayoutWarning[]>([]);
   const [clipped, setClipped] = useState<readonly string[]>([]);
+  const [overlapped, setOverlapped] = useState<readonly string[]>([]);
   const [busy, setBusy] = useState(false);
 
   const result = useMemo(() => {
@@ -211,20 +212,25 @@ export function App() {
     [result],
   );
 
-  // Measured before anything is produced, so the leader can resize the row first (FR-016d).
+  // Measured before anything is produced, so the leader can resize the row first (FR-016d, FR-016f).
   useEffect(() => {
     if (!inspection || format === 'word' || outcome.members.length === 0) {
       setClipped([]);
+      setOverlapped([]);
       return;
     }
     let cancelled = false;
 
-    findClippedMembers(inspection, outcome.members)
+    findUnfitMembers(inspection, outcome.members)
       .then((next) => {
-        if (!cancelled) setClipped(next);
+        if (cancelled) return;
+        setClipped(next.clipped);
+        setOverlapped(next.overlapped);
       })
       .catch(() => {
-        if (!cancelled) setClipped([]);
+        if (cancelled) return;
+        setClipped([]);
+        setOverlapped([]);
       });
 
     return () => {
@@ -490,6 +496,16 @@ export function App() {
                     This template holds a row to an exact height, and {clipped.length}{' '}
                     {clipped.length === 1 ? 'member has' : 'members have'} more than fits. Their
                     extra content will be cut off in the PDF: {clipped.join(', ')}.
+                  </p>
+                )}
+
+                {overlapped.length > 0 && (
+                  <p role="alert">
+                    This template holds a line to an exact height smaller than its own text, so the
+                    lines will print on top of each other — in Word as well as in the PDF. This
+                    affects {overlapped.length}{' '}
+                    {overlapped.length === 1 ? 'member' : 'members'}: {overlapped.join(', ')}. Give
+                    that paragraph single or “at least” spacing in Word to fix it.
                   </p>
                 )}
 

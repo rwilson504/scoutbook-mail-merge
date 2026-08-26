@@ -59,6 +59,8 @@ export interface PaginatedDocument {
   readonly overflowed: boolean;
   /** True when an exact-height row was too small for its content (FR-016d). */
   readonly clipped: boolean;
+  /** True when an exact-height line was too small for its own text, so lines overlap (FR-016f). */
+  readonly overlapped: boolean;
 }
 
 /** Word's default cell padding, in points. */
@@ -217,6 +219,7 @@ class Pager {
   readonly pages: { texts: PlacedText[]; rects: PlacedRect[]; lines: PlacedLine[] }[] = [];
   overflowed = false;
   clipped = false;
+  overlapped = false;
   private cursor: Cursor;
 
   constructor(private readonly page: PageGeometry) {
@@ -267,7 +270,12 @@ function placeParagraph(
   pager.y += paragraph.spaceBeforePt;
 
   lines.forEach((line, index) => {
-    const advance = line.heightPt * paragraph.lineSpacing;
+    const advance = resolveLineAdvance(paragraph, line.heightPt);
+
+    // Word draws the next line at the stated height even when the text is taller, so the lines
+    // overlap. That is reproduced rather than spaced out, and reported instead (FR-016f).
+    if (paragraph.lineRule === 'exact' && advance < line.heightPt) pager.overlapped = true;
+
     pager.ensure(advance);
 
     const baseline = pager.y + line.ascentPt;
@@ -330,6 +338,14 @@ function resolveRowHeight(row: TableRow, naturalPt: number): number {
   if (row.heightRule === 'exact') return row.heightPt;
   if (row.heightRule === 'atLeast') return Math.max(row.heightPt, naturalPt);
   return naturalPt;
+}
+
+/** The same rule one level down, for a line rather than a row (FR-016e). */
+function resolveLineAdvance(paragraph: Paragraph, naturalPt: number): number {
+  if (paragraph.lineHeightPt === undefined) return naturalPt * paragraph.lineSpacing;
+  if (paragraph.lineRule === 'exact') return paragraph.lineHeightPt;
+  if (paragraph.lineRule === 'atLeast') return Math.max(paragraph.lineHeightPt, naturalPt);
+  return naturalPt * paragraph.lineSpacing;
 }
 
 function placeTable(
@@ -454,5 +470,6 @@ export function paginate(document: LayoutDocument, fonts: FontLookup): Paginated
     pages: pager.pages,
     overflowed: pager.overflowed || contentHeight(document.page) <= 0,
     clipped: pager.clipped,
+    overlapped: pager.overlapped,
   };
 }

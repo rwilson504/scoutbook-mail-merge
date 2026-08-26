@@ -442,3 +442,54 @@ describe('table row height (T120, T121, T122)', () => {
     expect(paginate(rowDoc(12, height(1440, 'atLeast')), fonts).clipped).toBe(false);
   });
 });
+
+/**
+ * The rules Word applies to a line rather than a row. Ignoring them let a template that renders
+ * unreadably in Word look perfectly fine in the PDF, which is the disagreement FR-016e forbids.
+ */
+describe('fixed line spacing (T150, T151, T152)', () => {
+  const lineSpacing = (val: number, rule: string): string =>
+    `<w:pPr><w:spacing w:line="${val}" w:lineRule="${rule}"/></w:pPr>`;
+
+  /** Two lines, so the gap between their baselines is the line advance under test. */
+  function twoLines(properties = ''): ReturnType<typeof doc> {
+    // The break belongs inside a run; as a direct child of <w:p> it is not valid and is ignored.
+    const second = '<w:r><w:br/><w:t xml:space="preserve">second</w:t></w:r>';
+    return doc(para(run('first') + second, properties));
+  }
+
+  const baselineGap = (source: ReturnType<typeof doc>): number => {
+    const texts = paginate(source, fonts).pages[0]!.texts;
+    return texts[1]!.baselinePt - texts[0]!.baselinePt;
+  };
+
+  it('reads the line height and its rule off the paragraph (FR-016e)', () => {
+    // 1440 twips is one inch.
+    expect(paragraphs(twoLines(lineSpacing(1440, 'exact')))[0]).toMatchObject({
+      lineHeightPt: 72,
+      lineRule: 'exact',
+    });
+    expect(paragraphs(twoLines())[0]).toMatchObject({ lineRule: 'auto' });
+  });
+
+  it('holds a line set to an exact height, whether that is larger or smaller (FR-016e)', () => {
+    expect(baselineGap(twoLines(lineSpacing(1440, 'exact')))).toBeCloseTo(72, 5);
+    expect(baselineGap(twoLines(lineSpacing(20, 'exact')))).toBeCloseTo(1, 5);
+  });
+
+  it('grows a line set to at least a height only when its own text is taller (FR-016e)', () => {
+    expect(baselineGap(twoLines(lineSpacing(1440, 'atLeast')))).toBeCloseTo(72, 5);
+    // 20 twips is 1pt, far under the natural line, so the text wins.
+    expect(baselineGap(twoLines(lineSpacing(20, 'atLeast')))).toBeGreaterThan(1);
+  });
+
+  it('reports lines that will print on top of each other (FR-016f)', () => {
+    expect(paginate(twoLines(lineSpacing(20, 'exact')), fonts).overlapped).toBe(true);
+  });
+
+  it('reports no overlap when the stated height clears the text (FR-016f)', () => {
+    expect(paginate(twoLines(lineSpacing(1440, 'exact')), fonts).overlapped).toBe(false);
+    expect(paginate(twoLines(lineSpacing(20, 'atLeast')), fonts).overlapped).toBe(false);
+    expect(paginate(twoLines(), fonts).overlapped).toBe(false);
+  });
+});

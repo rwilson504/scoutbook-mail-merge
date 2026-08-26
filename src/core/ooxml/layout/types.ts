@@ -40,7 +40,11 @@ export interface Paragraph {
   readonly alignment: Alignment;
   readonly spaceBeforePt: number;
   readonly spaceAfterPt: number;
+  /** A multiplier, and only meaningful when `lineRule` is `auto`. */
   readonly lineSpacing: number;
+  /** Absent unless the template states one; `lineRule` says what it means. */
+  readonly lineHeightPt?: number;
+  readonly lineRule: HeightRule;
   readonly indentLeftPt: number;
   readonly indentFirstLinePt: number;
   readonly marker?: ListMarker;
@@ -63,14 +67,14 @@ export interface TableCell {
   readonly borders: CellBorders;
 }
 
-/** Word's `w:hRule`: grow past the stated height, hold to it exactly, or ignore it. */
-export type RowHeightRule = 'auto' | 'atLeast' | 'exact';
+/** Word's `w:hRule` and `w:lineRule`: grow past the stated height, hold to it exactly, or ignore it. */
+export type HeightRule = 'auto' | 'atLeast' | 'exact';
 
 export interface TableRow {
   readonly cells: readonly TableCell[];
   /** Absent unless the template states one; `heightRule` says what it means. */
   readonly heightPt?: number;
-  readonly heightRule: RowHeightRule;
+  readonly heightRule: HeightRule;
 }
 
 export interface Table {
