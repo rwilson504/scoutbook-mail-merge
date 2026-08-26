@@ -440,6 +440,37 @@ reduction, far past SC-015's 150 KB target. Using it would mean synthesizing the
 `post`) or writing the PDF font dictionary directly rather than through `embedFont`. Both are real
 font engineering, and neither is the drop-in this entry originally described.
 
+**Second attempt, same day — synthesized tables. Correct by every check on the bytes, still renders
+wrong.** `src/adapters/pdf/subset-font.ts` builds the subset, synthesizes a format-4 `cmap` (one
+segment per character, because subset glyph ids are handed out in first-seen order and do not run
+parallel to code points) and a minimal version-3 `post`, and copies `name` and `OS/2` from the
+original. Sizes are as hoped: Carlito-Regular 628,032 → ~8,000 bytes, and a one-line PDF 284 KB →
+~6 KB.
+
+Everything that can be verified about the bytes checks out:
+
+- the synthesized cmap resolves every character to the intended glyph id, confirmed by re-parsing
+  the assembled font;
+- `glyf`/`loca` carry a non-empty outline for each glyph, read straight from the offset table
+  rather than through a library — `R:164 o:162 w:182 a:300 n:154 space:0 1:92 2:74 3:88`, byte for
+  byte what fontkit emitted;
+- `head`, `maxp`, and `loca` agree on glyph count and offset format.
+
+It still renders wrong. `Rowan 123` comes out as **`wan`**, positioned exactly where those letters
+belong — so the missing glyphs keep their advance width and simply draw nothing. Only a contiguous
+run of glyph ids survives. Dropping the hinting tables, `OS/2`, `name`, or `post` changes the result
+not at all, so the cause is not a table this code adds or copies.
+
+Two things follow. First, whatever rejects the glyphs sits downstream of the font bytes, and the
+same symptom shape as pdf-lib's own subsetter suggests one shared cause rather than two. Second, and
+more usefully: **fontkit's subset output is not the culprit** — reading its `glyf` directly shows
+sound outlines — so R8's conclusion that subsetting is hopeless is too strong. What is unresolved is
+narrower than it looked.
+
+The work is kept at `src/adapters/pdf/subset-font.ts` with its verification skipped rather than
+deleted, so the next attempt starts from a correct font rather than from scratch. Nothing ships on
+it: SC-016 admits no evidence weaker than the rendered page.
+
 ---
 
 ## Resolved unknowns
