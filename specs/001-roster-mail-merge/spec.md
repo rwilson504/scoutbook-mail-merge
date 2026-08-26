@@ -12,6 +12,25 @@ workbook, and merge against a Word template to produce DOCX and PDF. Interface: 
 
 ## Clarifications
 
+### Session 2026-08-26
+
+- Q: When a leader asks for one PDF per member and the roster is large enough that the download would
+  run to hundreds of megabytes, what should the app do? → A: Warn above a stated threshold — say
+  roughly how large and how long it will be, offer the combined PDF instead, and let the leader
+  proceed anyway if they choose. Measured: one per-member PDF is ~0.9 MB because the font is
+  embedded whole, so 500 members is ~448 MB held in the tab and a ~420 MB archive, plus ~173
+  seconds (FR-015c).
+- Q: Should fixing the underlying font weight — subsetting the font so each per-member PDF drops
+  from ~0.9 MB to roughly 100 KB — be built as part of this feature, or tracked as a follow-up? → A:
+  Build it now, inside this feature, including the rasterized verification harness it requires. The
+  whole-font embedding of R8 was weighed for a single document and never against the per-member
+  path, where it multiplies by member count (SC-015).
+- Q: What must the font-subsetting change prove before it is allowed to ship? → A: Rasterize the
+  pages and compare pixels against the whole-font render, shipping only on a match within tolerance.
+  Structural validation and text extraction are explicitly insufficient — R8 records that a broken
+  subset passed both while the printed page was destroyed. If the comparison fails, the app keeps
+  embedding the whole font and the FR-015c warning stands permanently (SC-016).
+
 ### Session 2026-08-25
 
 - Q: When a Word template sets a fixed height on a table row, should the PDF hold that exact height
@@ -460,6 +479,11 @@ on defaults.
   compressed archive requiring one download, not as a series of individual downloads.
 - **FR-015b**: The app MUST name each file in the archive from its member's record, and MUST keep
   filenames unique when two members would otherwise produce the same name.
+- **FR-015c**: When one document per member is chosen together with PDF, and the member count is
+  high enough that the archive would be impractical to hold in a browser or to download, the app
+  MUST warn before producing anything. The warning MUST give the leader an idea of the size and the
+  time involved, MUST offer the combined PDF as an alternative, and MUST let the leader continue
+  anyway. The app MUST NOT refuse the request, and MUST NOT begin producing without warning.
 - **FR-016**: The app MUST be able to produce the merged result as PDF for any uploaded template,
   reproducing a documented set of supported Word formatting features exactly.
 - **FR-016a**: The app MUST publish which Word formatting features are supported in PDF output.
@@ -584,8 +608,10 @@ on defaults.
   downloaded mail-merge-ready spreadsheet in under 3 minutes without reading documentation.
 - **SC-002**: 100% of members present in a valid report appear exactly once in the output, with
   no silent drops, across every output format.
-- **SC-003**: A report of 500 members produces every requested output format in under 60 seconds on a
-  typical laptop.
+- **SC-003**: A report of 500 members produces a combined document in every requested format in under
+  60 seconds on a typical laptop. The same report produced as one document per member MUST also
+  finish within 60 seconds once per-member files meet the size in SC-015; until then the leader is
+  warned before the run rather than left waiting (FR-015c).
 - **SC-004**: Re-running the same report with the same settings produces byte-identical output 100% of
   the time.
 - **SC-005**: 100% of rejected rows and unmatched placeholders are reported to the user before any
@@ -609,6 +635,12 @@ on defaults.
   returning leader's experience only in which options start pre-selected.
 - **SC-014**: Zero values originating in a loaded report can be found in device storage after a
   complete run, verifiable by inspecting what the app stored.
+- **SC-015**: A single-member PDF stays under 150 KB, so an archive of 500 of them stays within what
+  a browser can build and a leader can reasonably download.
+- **SC-016**: A PDF produced after any change to how the app carries text renders visually identically
+  to one produced before that change, verified by comparing the rendered pages themselves. A file
+  that validates structurally and yields correct extracted text is NOT sufficient evidence, because
+  a page can satisfy both while printing blank.
 
 ## Assumptions
 

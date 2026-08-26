@@ -45,3 +45,7 @@
   absent or blocked — keeping the feature clear of constitution Principle I and Principle V.
 - Manual column mappings remain session-only by choice, so leaders cannot accumulate ad-hoc report
   type definitions through the preference store. Revisit if that proves inconvenient in practice.
+- Re-validated 2026-08-26 after the per-member PDF clarifications (FR-015c, SC-015, SC-016). All 16
+  items still pass. SC-016 was reworded during that pass — its first draft named the rendering and
+  font-embedding mechanics, which would have failed "success criteria are technology-agnostic"; it
+  now states the visual outcome and leaves the mechanism to the plan.
