@@ -419,6 +419,27 @@ harness that has never failed on known-bad input is not evidence.
 FR-015c warning then stands permanently, and SC-003's per-member clause stays unmet by design rather
 than by neglect.
 
+**Attempted 2026-08-26 — the proposed approach does not work as written.** Handing pdf-lib a
+fontkit subset fails immediately: `embedFont` throws `Cannot read properties of undefined (reading
+'records')`. Comparing the table directories shows why.
+
+| | Tables present |
+|---|---|
+| Carlito-Regular.ttf | GDEF GPOS GSUB **OS/2** **cmap** cvt fpgm gasp glyf head hhea hmtx loca maxp **name** **post** prep |
+| `createSubset().encodeStream()` | head hhea loca maxp cvt prep glyf hmtx fpgm |
+
+The subset drops `cmap`, `name`, `OS/2`, and `post`. The missing `name` is what throws; the missing
+`cmap` is the deeper problem, because pdf-lib maps characters to glyphs through the font's own cmap
+and would draw nothing without it. That is by design: `includeGlyph` returns a *new* glyph id,
+because fontkit's subset is built for a PDF writer that supplies its own encoding — which is exactly
+what pdf-lib's `CustomFontEmbedder` does, and its subsetting is the part R8 found broken.
+
+**The prize is larger than expected**: the subset was **6,915 bytes against 628,032** — a 99%
+reduction, far past SC-015's 150 KB target. Using it would mean synthesizing the dropped tables
+(`cmap` mapping the original characters onto the new glyph ids, plus minimal `name`, `OS/2`, and
+`post`) or writing the PDF font dictionary directly rather than through `embedFont`. Both are real
+font engineering, and neither is the drop-in this entry originally described.
+
 ---
 
 ## Resolved unknowns
