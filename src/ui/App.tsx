@@ -5,9 +5,11 @@ import type { TemplateInspection } from '../adapters/docx/inspect-template.js';
 import type { LayoutWarning } from '../core/ooxml/layout/types.js';
 import { SUPPORTED_PDF_FEATURES } from '../core/ooxml/layout/supported.js';
 import {
+  estimatePerMemberPdf,
   findClippedMembers,
   inspectForPdfLazily,
   inspectTemplateLazily,
+  needsSizeWarning,
   produceOutput,
   type Granularity,
   type OutputFormat,
@@ -272,6 +274,10 @@ export function App() {
   const isUnknown = identification?.status === 'unknown';
   const blocked =
     (isUnknown && !overrideId && Object.keys(manual).length === 0) || outcome.refusal !== null;
+
+  const sizeWarning = needsSizeWarning(format, granularity, outcome.members.length)
+    ? estimatePerMemberPdf(outcome.members.length)
+    : null;
 
   return (
     <main className="app">
@@ -569,6 +575,24 @@ export function App() {
                     One document per member, in a single archive
                   </label>
                 </fieldset>
+
+                {sizeWarning && (
+                  <div className="size-warning" role="status">
+                    <p>
+                      One PDF per member means {outcome.members.length} separate files, each
+                      carrying its own copy of the font. That is roughly {sizeWarning.megabytes} MB
+                      to download and about {sizeWarning.seconds} seconds to produce, and your
+                      browser may struggle with it.
+                    </p>
+                    <p>
+                      <button type="button" onClick={() => setGranularity('combined')}>
+                        Use one combined document instead
+                      </button>{' '}
+                      — every member on one sheet, a fraction of the size. Or carry on below if
+                      separate files are what you need.
+                    </p>
+                  </div>
+                )}
 
                 <p>
                   <button type="button" onClick={() => void onMerge()} disabled={blocked || busy}>

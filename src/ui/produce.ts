@@ -18,6 +18,42 @@ export interface OutputFile {
 }
 
 /**
+ * Measured 2026-08-26 against the award-card starter: one per-member PDF is about 0.9 MB and takes
+ * about 350 ms, because the font is embedded whole in each file (R8, R16). Both scale linearly with
+ * member count, which is what makes a large per-member PDF run impractical rather than merely slow.
+ */
+const PDF_BYTES_EACH = 0.9 * 1024 * 1024;
+const PDF_MS_EACH = 350;
+
+/**
+ * Above roughly this many members the archive passes ~45 MB and the run passes ~20 seconds, which
+ * is the point where a leader deserves to be told before it starts rather than after (FR-015c).
+ */
+export const PER_MEMBER_PDF_WARNING_THRESHOLD = 50;
+
+export interface ProductionEstimate {
+  readonly megabytes: number;
+  readonly seconds: number;
+}
+
+export function estimatePerMemberPdf(members: number): ProductionEstimate {
+  return {
+    megabytes: Math.round((members * PDF_BYTES_EACH) / 1024 / 1024),
+    seconds: Math.round((members * PDF_MS_EACH) / 1000),
+  };
+}
+
+/** Whether the leader should be warned before this combination is produced (FR-015c). */
+export function needsSizeWarning(
+  format: OutputFormat,
+  granularity: Granularity,
+  members: number,
+): boolean {
+  const wantsPdf = format === 'pdf' || format === 'both';
+  return wantsPdf && granularity === 'per-member' && members > PER_MEMBER_PDF_WARNING_THRESHOLD;
+}
+
+/**
  * The document libraries are imported here rather than at module scope so a leader who only wants
  * a spreadsheet never downloads them — pdf-lib alone is most of the application's weight.
  */

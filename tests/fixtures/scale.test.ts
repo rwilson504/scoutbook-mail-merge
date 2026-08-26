@@ -88,4 +88,29 @@ describe('scale (T105, SC-003)', () => {
     },
     BUDGET_MS * 3,
   );
+
+  /**
+   * The timings above guard SC-003, but size is the constraint that actually breaks the per-member
+   * path: whole-font embedding puts about 0.9 MB in every file, so 500 of them is an archive no
+   * browser will build. Nothing watched that until this assertion (T140).
+   */
+  it(
+    'measures what one per-member PDF weighs (SC-015)',
+    async () => {
+      const { members } = runPipeline(parseCsvText('scale.csv', syntheticReport()));
+      const inspection = await inspectTemplate(findStarter('purchase-order-award-card')!.build());
+      const one = await docxToPdf(await mergeOne(inspection, members[0]!), { carlito });
+      const kb = Math.round(one.bytes.length / 1024);
+
+      console.log(
+        `SC-015: one per-member PDF is ${kb} KB, so ${MEMBERS} would be about ${Math.round((kb * MEMBERS) / 1024)} MB`,
+      );
+
+      // Deliberately asserts today's behaviour rather than SC-015's 150 KB target, which is not met:
+      // the target needs subsetting (T137, unresolved), and until then FR-015c warns the leader.
+      // Tighten this to SC-015 the moment subsetting ships; a regression past 1 MB is a new problem.
+      expect(kb).toBeLessThan(1024);
+    },
+    BUDGET_MS,
+  );
 });
