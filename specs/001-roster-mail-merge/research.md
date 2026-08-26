@@ -244,7 +244,8 @@ The four Carlito files are fetched from the app's own origin the first time a PD
 bundled into the main script, and only the styles a template actually uses are loaded — no CDN and no
 third-party provider (FR-022, FR-025).
 
-**Subsetting is off, and must stay off.** pdf-lib's `embedFont(..., { subset: true })` produces a
+**Subsetting through pdf-lib is off, and must stay off — but see R16.** pdf-lib's
+`embedFont(..., { subset: true })` produces a
 Carlito subset that passes every structural check — the glyph ids the content references all exist,
 none has an empty outline, and the text still extracts correctly through the ToUnicode CMap — yet
 renders nearly blank, with most letters missing. The ToUnicode map stays self-consistent with the
@@ -373,6 +374,50 @@ it depend on the network being up.
 **What this cost us**: T127 implemented the precache on that premise, so every visitor now downloads
 2.6 MB of font at idle whether or not they produce a PDF. Whether to keep it is a bandwidth question
 now, not a correctness one.
+
+---
+
+## R16. Per-member PDF weight — subsetting outside pdf-lib
+
+**Decision**: Subset the Carlito bytes ourselves, then hand the already-subsetted file to pdf-lib with
+`subset: false`, so pdf-lib embeds it whole exactly as it does today. Gate the change behind a
+rendered-page comparison (SC-016), and keep whole-font embedding if that comparison fails.
+
+**What forced this**: R8 weighed whole-font embedding as "about 1 MB for a fifteen-page document",
+which is the right trade for **one** document. Nobody multiplied it by the per-member path that
+FR-015 offers. Measured 2026-08-26 against the award-card starter:
+
+| | One member | × 500 |
+|---|---|---|
+| Time | 347 ms | ~173 s |
+| PDF size | 0.9 MB | ~448 MB held in the tab |
+| Archive | — | ~420 MB |
+
+The archive barely compresses, because PDF font streams are already deflated. That is very likely
+enough to kill the browser tab, and a 420 MB download is not a deliverable. SC-003's 60-second
+promise fails on this path by roughly 3×, and size is the harder wall of the two.
+
+**Why not pdf-lib's own subsetter**: R8 settles that — it renders nearly blank while passing every
+structural check. Nothing here reopens it. The distinction is *who* does the subsetting: fontkit can
+produce a subsetted font independently, and pdf-lib is then only asked to do the thing it already
+does correctly.
+
+**Why this should also fix the time**: at ~8 ms per member in the combined path versus 347 ms
+standalone, the ~340 ms delta is fixed per-document cost, and the dominant per-document work is
+serializing 0.9 MB of font. Cutting the font to roughly 100 KB should cut most of it. This is
+inference from the two measurements, not yet a measurement of the fix — the task must confirm it
+rather than assume it.
+
+**Verification harness**: render the produced pages and compare them as images against a whole-font
+render. Proposed mechanism is pdfjs-dist rendering to a canvas inside a Playwright page, screenshotted
+and compared — Playwright is already a dependency and already runs on this machine, which avoids
+adding a native canvas binding on ARM64 Windows. **Unproven**: this must be stood up and shown to
+catch a deliberately broken subset *before* any subsetting change is allowed to depend on it. A
+harness that has never failed on known-bad input is not evidence.
+
+**Fallback**: if the subset cannot be shown pixel-identical, keep embedding the whole font. The
+FR-015c warning then stands permanently, and SC-003's per-member clause stays unmet by design rather
+than by neglect.
 
 ---
 

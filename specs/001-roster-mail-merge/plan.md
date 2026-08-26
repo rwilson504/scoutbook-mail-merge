@@ -82,9 +82,14 @@ clauses across FR-001–FR-034, 14 success criteria, one report type in v1 with 
 - *`.gitignore` excludes generated output* — already present and MUST NOT be weakened.
 
 **Gate result**: PASS. No unresolved conflicts — the earlier PDF scope conflict is closed by the
-always-upload clarification and the subset renderer. Principle V carries one open risk rather than a
-violation: same-origin font loading is not roster data leaving the device, but it is not yet proven
-to survive a disabled network. Treat T127 as blocking before release.
+always-upload clarification and the subset renderer. Principle V carries no open risk: the
+2026-08-25 clarification established that offline operation was never a goal, so same-origin font
+loading is compliant and T127 was reverted rather than kept.
+
+**Re-checked 2026-08-26** after the per-member PDF clarifications. All five principles still PASS.
+The verification harness of R16 adds a rasterizing dependency used only by tests, never shipped to
+the browser, so Principle V is untouched — but the "dependencies pinned" constraint above applies to
+it, exact-pinned like `@axe-core/playwright`.
 
 ## Project Structure
 
@@ -161,6 +166,8 @@ The 2026-08-25 clarification session amended the spec again, after manual testin
 | FR-016c, FR-016d | PDF MUST reproduce template row height following Word's own rule — `atLeast` grows, `exact` holds and clips — and MUST name the members whose content was clipped before producing output |
 | FR-014c-i | The award card starter MUST set an exact card height, so every card on a sheet is identical and the sheet cuts on a straight line |
 | FR-028, FR-028a, FR-032 | Preferences are on by default rather than opt-in, written only when a remembered choice changes, and announced in a notice at the top of the page |
+| FR-015c | Per-member PDF above a threshold warns first with size and time, offers the combined PDF, and still lets the leader continue |
+| SC-015, SC-016 | A single-member PDF stays under 150 KB, and any change to how the app carries text is proved by comparing rendered pages rather than by structural validation (R16) |
 
 ## Complexity Tracking
 
@@ -169,4 +176,5 @@ The 2026-08-25 clarification session amended the spec again, after manual testin
 | Custom OOXML → PDF subset renderer | PDF must work for any uploaded template, and no browser library converts DOCX to PDF. Scoped to the already-agreed formatting subset, with warnings outside it | Browser Save-as-PDF cannot produce a file, so per-member PDF archives are impossible; rasterizing produces unsearchable output; every conversion service is a third party |
 | Custom Word merge-field normalization pass | FR-017a requires accepting merge fields, and no browser library reads them | Supporting only typed tokens was offered during clarification and declined; the leader chose both syntaxes |
 | One self-hosted font family (Carlito, four styles) | Calibri is the default in every Scouting export and has no standard-14 equivalent, and metric compatibility keeps PDF line breaks identical to Word's | Visually similar fonts with different metrics reflow every line, defeating the point of the renderer; a font CDN is a third-party network call. Liberation was dropped once Arial, Times New Roman, and Courier New proved mappable to standard-14 at zero bytes |
-| Font subsetting disabled | pdf-lib's subsetter drops nearly every glyph while leaving the PDF structurally valid and text-extractable, so the damage is invisible to every check except rasterizing | Subsetting would cut a PDF from ~1 MB to ~107 KB, but no amount of structural validation catches the failure — only looking at the rendered page does |
+| Font subsetting through pdf-lib disabled | pdf-lib's subsetter drops nearly every glyph while leaving the PDF structurally valid and text-extractable, so the damage is invisible to every check except rasterizing | Subsetting would cut a PDF from ~1 MB to ~107 KB, but no amount of structural validation catches the failure — only looking at the rendered page does |
+| Subsetting the font ourselves before pdf-lib sees it, plus a rendered-page comparison harness (R16) | Whole-font embedding was weighed for one document, never against the per-member path: measured at 0.9 MB and 347 ms each, 500 members is ~448 MB and ~173 s, breaking SC-003 and very likely the browser tab | Leaving it alone caps per-member PDF behind a permanent warning (FR-015c); pdf-lib's own subsetter is settled as unusable by R8; no structural or text-extraction check can substitute for comparing the rendered page |
