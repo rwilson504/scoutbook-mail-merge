@@ -69,13 +69,13 @@ export async function inspectForPdfLazily(bytes: Uint8Array): Promise<readonly L
 
 /** Members whose card a template's fixed heights will spoil, split by how (FR-016d, FR-016f). */
 export interface UnfitMembers {
-  readonly clipped: readonly string[];
-  readonly overlapped: readonly string[];
+  readonly clipped: readonly (readonly number[])[];
+  readonly overlapped: readonly (readonly number[])[];
 }
 
 /**
- * Names the members whose content will not survive a fixed height, before any PDF is produced
- * (FR-016d, FR-016f). Each member is measured on its own: a fixed height is judged against that
+ * Identifies members by source rows before any PDF is produced (FR-016d, FR-016f, FR-024).
+ * Each member is measured on its own: a fixed height is judged against that
  * member's own content, so one that overflows does so whichever granularity the leader picked.
  */
 export async function findUnfitMembers(
@@ -89,8 +89,8 @@ export async function findUnfitMembers(
   const fit = await findUnfitDocuments(documents);
 
   return {
-    clipped: members.filter((_, index) => fit[index]?.clipped).map((member) => member.key),
-    overlapped: members.filter((_, index) => fit[index]?.overlapped).map((member) => member.key),
+    clipped: members.filter((_, index) => fit[index]?.clipped).map((member) => member.sourceRowIndexes),
+    overlapped: members.filter((_, index) => fit[index]?.overlapped).map((member) => member.sourceRowIndexes),
   };
 }
 

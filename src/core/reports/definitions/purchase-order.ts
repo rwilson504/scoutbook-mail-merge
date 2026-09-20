@@ -43,5 +43,5 @@ export const purchaseOrder: ReportTypeDefinition = {
       unassigned: 'Unassigned',
     },
   },
-  templateIds: ['purchase-order-award-card'],
+  templateIds: ['purchase-order-award-card', 'purchase-order-celebration', 'purchase-order-roomy', 'purchase-order-letter', 'purchase-order-compact'],
 };

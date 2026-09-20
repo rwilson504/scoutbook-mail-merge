@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import { readFile } from 'node:fs/promises';
+import { PDFDocument, PDFRawStream, decodePDFRawStream } from 'pdf-lib';
+import { docxToPdf } from '../../src/adapters/pdf/docx-to-pdf.js';
+import { fontFileName } from '../../src/adapters/pdf/load-fonts.js';
 import { strFromU8, unzipSync } from 'fflate';
 import { STARTER_TEMPLATES, findStarter, startersForReportType } from '../../src/templates/index.js';
 import { inspectTemplate } from '../../src/adapters/docx/inspect-template.js';
-import { mergeCombined } from '../../src/adapters/docx/merge-docx.js';
+import { mergeCombined, mergeOne } from '../../src/adapters/docx/merge-docx.js';
+import { childrenNamed, firstNamed, parseXml, textOf } from '../../src/core/ooxml/xml.js';
 import { findIncompleteRecords } from '../../src/core/summary/incomplete.js';
 import { runSample } from '../helpers.js';
 
@@ -16,9 +21,108 @@ function docText(bytes: Uint8Array): string {
 }
 
 describe('starter templates', () => {
+  it('packs compact cards across two columns, preserves order and leaves an odd cell blank (T161, SC-018)', async () => {
+    const starter = findStarter('purchase-order-compact')!;
+    expect(starter).toBeDefined();
+    const chosen = runSample().members.slice(0, 11);
+    const inspection = await inspectTemplate(starter.build());
+    const merged = await mergeCombined(inspection, chosen);
+    const table = firstNamed(firstNamed(parseXml(strFromU8(unzipSync(merged)['word/document.xml']!)), 'w:body')!, 'w:tbl')!;
+    const rows = childrenNamed(table, 'w:tr');
+    expect(rows).toHaveLength(6);
+    expect(rows.map((row) => childrenNamed(row, 'w:tc').length)).toEqual([2, 2, 2, 2, 2, 2]);
+    const cells = rows.flatMap((row) => childrenNamed(row, 'w:tc'));
+    for (const [index, member] of chosen.entries()) {
+      expect(firstNamed(firstNamed(cells[index]!, 'w:tcPr')!, 'w:textDirection')?.attrs['w:val']).toBe('btLr');
+      const card = textOf(cells[index]!);
+      expect(card).toContain(`${member.firstName} ${member.lastName}`);
+      expect(card.indexOf(member.subgroup!)).toBeGreaterThan(card.indexOf(`${member.firstName} ${member.lastName}`));
+      for (const item of member.items) expect(card.indexOf(item.name)).toBeGreaterThan(card.indexOf(member.subgroup!));
+    }
+    expect(textOf(cells.at(-1)!)).toBe('');
+    const text = docText(merged);
+    let previous = -1;
+    for (const member of chosen) {
+      const position = text.indexOf(`${member.firstName} ${member.lastName}`);
+      expect(position).toBeGreaterThan(previous);
+      previous = position;
+      for (const item of member.items) expect(text).toContain(item.name);
+    }
+    expect(text).not.toContain('{');
+    expect(Buffer.from(merged)).toEqual(Buffer.from(await mergeCombined(inspection, chosen)));
+    const pdf = await docxToPdf(merged);
+    expect(pdf.warnings).toEqual([]);
+    expect(pdf.clipped).toBe(false);
+    expect(pdf.overlapped).toBe(false);
+    expect(pdf.pageCount).toBe(2);
+    const rendered = await PDFDocument.load(pdf.bytes);
+    for (const page of rendered.getPages()) {
+      const contents = page.node.normalizedEntries().Contents!;
+      const operators = contents.asArray()
+        .map((ref) => rendered.context.lookup(ref))
+        .filter((stream): stream is PDFRawStream => stream instanceof PDFRawStream)
+        .map((stream) => strFromU8(decodePDFRawStream(stream).decode()))
+        .join('\n');
+      const matrices = [...operators.matchAll(/([-\d.e]+) ([-\d.e]+) ([-\d.e]+) ([-\d.e]+) [-\d.e]+ [-\d.e]+ Tm/g)];
+      expect(matrices.length).toBeGreaterThan(0);
+      for (const matrix of matrices) {
+        [0, 1, -1, 0].forEach((expected, index) => expect(Number(matrix[index + 1])).toBeCloseTo(expected));
+      }
+    }
+    const single = await docxToPdf(await mergeOne(inspection, chosen[0]!));
+    expect(single.pageCount).toBe(1);
+    expect(single.clipped).toBe(false);
+  });
+
+  it('fits all sample compact cards and warns when awards exceed the fixed card (FR-014i)', async () => {
+    const members = runSample().members;
+    const inspection = await inspectTemplate(findStarter('purchase-order-compact')!.build());
+    const pdf = await docxToPdf(await mergeCombined(inspection, members));
+    expect(pdf.pageCount).toBe(Math.ceil(members.length / 10));
+    expect(pdf.clipped).toBe(false);
+    expect(pdf.overlapped).toBe(false);
+    const busiest = [...members].sort((left, right) => right.items.length - left.items.length)[0]!;
+    const oversized = { ...busiest, items: Array.from({ length: 40 }, (_, index) => ({ ...busiest.items[0]!, name: `Award ${index + 1}` })) };
+    const merged = await mergeOne(inspection, oversized);
+    expect(docText(merged)).toContain('Award 40');
+    expect((await docxToPdf(merged)).clipped).toBe(true);
+  });
+  it.each([
+    ['purchase-order-award-card', 2],
+    ['purchase-order-celebration', 2],
+    ['purchase-order-roomy', 3],
+    ['purchase-order-letter', 5],
+    ['purchase-order-compact', 1],
+  ] as const)('renders %s with content and expected pagination (T156, SC-017)', async (id, expectedPages) => {
+    expect(STARTER_TEMPLATES).toHaveLength(5);
+    const { members } = runSample();
+    const chosen = members.slice(0, 5);
+    const starter = findStarter(id)!;
+      const inspection = await inspectTemplate(starter.build());
+      const merged = await mergeCombined(inspection, chosen);
+      const text = docText(merged);
+      for (const member of chosen) {
+        expect(text).toContain(`${member.firstName} ${member.lastName}`);
+        for (const item of member.items) expect(text).toContain(item.name);
+      }
+      expect(text).not.toContain('{');
+      expect(Buffer.from(merged)).toEqual(Buffer.from(await mergeCombined(inspection, chosen)));
+      const pdf = await docxToPdf(merged, {
+        carlito: async (style) => new Uint8Array(await readFile(new URL(`../../src/fonts/${fontFileName(style)}`, import.meta.url))),
+      });
+      expect(pdf.warnings).toEqual([]);
+      expect(pdf.clipped).toBe(false);
+      expect(pdf.overlapped).toBe(false);
+      expect(pdf.pageCount).toBe(expectedPages);
+  });
+
   it('offers only starters that suit the identified report (FR-014b)', () => {
     expect(startersForReportType('advancement-item-purchase-order').map((t) => t.id)).toEqual([
+      'purchase-order-compact',
       'purchase-order-award-card',
+      'purchase-order-celebration',
+      'purchase-order-roomy',
+      'purchase-order-letter',
     ]);
     expect(startersForReportType('some-other-report')).toEqual([]);
   });

@@ -110,7 +110,14 @@ export function parseTable(
         warnings.push({ feature: 'merged cells', detail: 'vertically merged cells are drawn separately' });
       }
 
+      const direction = attr(at(properties, 'w:textDirection'), 'w:val');
+      const rotated = direction === 'btLr' && rowHeight(row).heightRule === 'exact';
+      if (direction && direction !== 'lrTb' && !rotated) {
+        warnings.push({ feature: 'cell text direction', detail: 'only counterclockwise text in exact-height rows is supported' });
+      }
+
       cells.push({
+        ...(rotated ? { textDirection: 'btLr' as const } : {}),
         blocks: readBlocks(cell, numbering, warnings),
         widthPt: cellWidth(properties, fromGrid),
         columnSpan: span,

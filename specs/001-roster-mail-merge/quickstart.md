@@ -56,9 +56,12 @@ Using a fixture where one scout appears on four item rows:
 
 ## Scenario 3 — Award cards from a starter template (US2, SC-012)
 
-1. With the report loaded, download the starter award card template.
-2. **Expect**: only starters for this report type are offered (FR-014b).
-3. Upload it unchanged and request DOCX and PDF.
+1. With the report loaded, select a starter directly without downloading or uploading a template.
+2. **Expect**: five sample-page previews for this report, enlargable without changing selection.
+3. Request DOCX and PDF for each style. With five members whose items fit, expect page counts
+   2, 2, 3, 5, and 1 for simple four-up, colorful four-up, roomy two-up, letter, and compact ten-up (SC-017).
+   For compact, also try eleven members: ten cards on page one and one on page two, in two columns
+   and five rows, each with name above den above awards. The odd neighboring cell stays blank.
 4. **Expect**: the detected layout is stated before anything is produced (FR-013f).
 5. **Expect**: several cards per sheet; each lists that scout's items with no stray empty entries;
    surplus blocks on the final sheet are blank (FR-013e); no editing in Word required (SC-012).
@@ -68,7 +71,20 @@ Using a fixture where one scout appears on four item rows:
    fewest items against one with the most.
 8. Using a fixture scout with more items than the card can hold: **expect** the overflow is cut at
    the card boundary rather than growing the card, and that scout is named before the PDF is
-   produced — by name, not by the awards that were cut (FR-016d, FR-024).
+   produced using source data row positions, never names or award values (FR-016d, FR-024).
+9. Download a starter, upload it, then switch to another built-in. Expect output from the current
+   selection only. Reload and load a report: the last chosen built-in is restored, but no report
+   or uploaded file is retained. Repeat with storage blocked and with a missing preview image.
+
+### Single-page navigation and visual checks (FR-035/a, SC-019)
+
+Before loading a report, only the Report shortcut is a link. Use Tab then Enter on Skip to report;
+focus must move to the report heading and the next Tab must reach the file input. Load the sample,
+select a den and template, then use each Workflow link with Enter: the destination heading gains
+visible focus, selections and stored preferences stay unchanged, and Output summarizes the filtered
+member count and current template. Download a document. Repeat the accessibility/overflow check
+at desktop and tablet widths in both light and dark mode. Confirm warnings remain visible and the
+phone still displays device guidance instead of the workflow.
 
 ## Scenario 4 — Uploaded templates (FR-017a, FR-016)
 

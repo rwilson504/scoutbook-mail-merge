@@ -166,12 +166,12 @@ describe('a remembered template id that no longer resolves (T091)', () => {
 
   it('falls back to the default rather than leaving nothing selected', () => {
     expect(resolveStarter('a-template-from-an-older-build', reportType)?.id).toBe(
-      'purchase-order-award-card',
+      'purchase-order-compact',
     );
   });
 
   it('falls back when nothing was remembered', () => {
-    expect(resolveStarter(null, reportType)?.id).toBe('purchase-order-award-card');
+    expect(resolveStarter(null, reportType)?.id).toBe('purchase-order-compact');
   });
 
   it('offers nothing when the report has no starters, whatever was remembered', () => {

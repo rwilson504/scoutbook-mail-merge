@@ -39,6 +39,27 @@ export async function installRasterizer(page: Page): Promise<void> {
   });
 }
 
+export async function firstPagePng(page: Page, bytes: Uint8Array): Promise<Buffer> {
+  const base64 = await page.evaluate(async (encoded) => {
+    const entry = '/pdfjs/pdf.min.mjs';
+    const pdfjs = await import(/* @vite-ignore */ entry) as {
+      GlobalWorkerOptions: { workerSrc: string };
+      getDocument: (options: { data: Uint8Array }) => { promise: Promise<PdfDocumentLike> };
+    };
+    pdfjs.GlobalWorkerOptions.workerSrc = '/pdfjs/pdf.worker.min.mjs';
+    const doc = await pdfjs.getDocument({ data: Uint8Array.from(atob(encoded), (char) => char.charCodeAt(0)) }).promise;
+    const first = await doc.getPage(1);
+    const viewport = first.getViewport({ scale: 1.5 });
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.ceil(viewport.width);
+    canvas.height = Math.ceil(viewport.height);
+    const context = canvas.getContext('2d')!;
+    await first.render({ canvas, canvasContext: context, viewport }).promise;
+    return canvas.toDataURL('image/png').split(',')[1]!;
+  }, Buffer.from(bytes).toString('base64'));
+  return Buffer.from(base64, 'base64');
+}
+
 /**
  * Renders page 1 of both PDFs and reports how much of the page differs, plus how much ink each
  * one laid down — a subset that has lost its outlines renders nearly blank, so ink near zero is

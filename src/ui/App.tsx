@@ -13,6 +13,7 @@ import {
   produceOutput,
   type Granularity,
   type OutputFormat,
+  type UnfitMembers,
 } from './produce.js';
 import { runPipeline } from '../core/pipeline.js';
 import { availableColumns, defaultColumns, selectedColumns, type ColumnId } from '../core/filter/columns.js';
@@ -29,6 +30,7 @@ import type { FieldId } from '../core/model/fields.js';
 import type { SourceReport } from '../core/model/source-report.js';
 import { SourceReportError } from '../core/model/source-report.js';
 import { ChooseTemplate } from './steps/ChooseTemplate.js';
+import { resolveStarter } from '../templates/index.js';
 import { DeviceGuard } from './DeviceGuard.js';
 import { FilterMembers } from './steps/FilterMembers.js';
 import { Preferences } from './steps/Preferences.js';
@@ -67,17 +69,29 @@ function formatToStored(format: OutputFormat): StoredFormat[] {
   return format === 'pdf' ? ['xlsx', 'pdf'] : ['xlsx', 'docx'];
 }
 
+function formatMemberRows(sourceRowIndexes: readonly number[]): string {
+  const positions = sourceRowIndexes.map((index) => index + 1).join(', ');
+  return `source data row${sourceRowIndexes.length === 1 ? '' : 's'} ${positions}`;
+}
+
+function focusStage(id: string): void {
+  const heading = document.getElementById(id);
+  heading?.focus({ preventScroll: true });
+  heading?.scrollIntoView({ block: 'start' });
+}
+
 export function App() {
   const [report, setReport] = useState<SourceReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [overrideId, setOverrideId] = useState<string>('');
   const [manual, setManual] = useState<Partial<Record<FieldId, string>>>({});
-  const [template, setTemplate] = useState<{ bytes: Uint8Array; name: string } | null>(null);
+  const [uploadedTemplate, setTemplate] = useState<{ bytes: Uint8Array; name: string } | null>(null);
   const [inspection, setInspection] = useState<TemplateInspection | null>(null);
   const [templateError, setTemplateError] = useState<string | null>(null);
 
   // Read once, as the initial state, so a restored choice is never mistaken for a new one (FR-028).
   const [saved] = useState(() => preferenceStore.read());
+  const [lastTemplateId, setLastTemplateId] = useState<string | null>(saved?.lastTemplateId ?? null);
   const [granularity, setGranularity] = useState<Granularity>(saved?.granularity ?? 'combined');
   const [format, setFormat] = useState<OutputFormat>(
     saved ? formatFromStored(saved.formats) : 'word',
@@ -104,19 +118,19 @@ export function App() {
       schemaVersion: 1,
       formats: formatToStored(format),
       granularity,
-      lastTemplateId: null,
+      lastTemplateId,
       includedColumns: (columns ?? []).filter((id) => !id.startsWith('passthrough:')),
     });
     setStored(preferenceStore.read() !== null);
-  }, [format, granularity, columns]);
+  }, [format, granularity, columns, lastTemplateId]);
 
   const onClearPreferences = useCallback(() => {
     preferenceStore.clear();
     setStored(false);
   }, []);
   const [pdfWarnings, setPdfWarnings] = useState<readonly LayoutWarning[]>([]);
-  const [clipped, setClipped] = useState<readonly string[]>([]);
-  const [overlapped, setOverlapped] = useState<readonly string[]>([]);
+  const [clipped, setClipped] = useState<UnfitMembers['clipped']>([]);
+  const [overlapped, setOverlapped] = useState<UnfitMembers['overlapped']>([]);
   const [busy, setBusy] = useState(false);
 
   const result = useMemo(() => {
@@ -127,7 +141,16 @@ export function App() {
     });
   }, [report, overrideId, manual]);
 
+  const starter = resolveStarter(lastTemplateId, result?.summary.identification.reportTypeId ?? null);
+  const template = useMemo(() => uploadedTemplate ?? (starter
+    ? { bytes: starter.build(), name: starter.displayName }
+    : null), [uploadedTemplate, starter]);
+
   useEffect(() => {
+    setInspection(null);
+    setPdfWarnings([]);
+    setClipped([]);
+    setOverlapped([]);
     if (!template) {
       setInspection(null);
       setPdfWarnings([]);
@@ -288,7 +311,13 @@ export function App() {
   return (
     <main className="app">
       <DeviceGuard />
-      <h1>Scouting Report Mail Merge</h1>
+      <a className="skip-link" href="#report-stage" onClick={(event) => {
+        event.preventDefault();
+        focusStage('report-stage');
+      }}>Skip to report</a>
+      <header className="app-header">
+        <h1>Scouting Report <span>Mail Merge</span></h1>
+      </header>
 
       {/* Stated before any report is loaded, and not dismissible (FR-028a, FR-032). */}
       {preferenceStore.available ? (
@@ -305,9 +334,32 @@ export function App() {
         </p>
       )}
 
-      <section>
-        <h2>1. Choose your report</h2>
-        <label>
+      <nav className="workflow-nav" aria-label="Workflow">
+        <ol>
+          {[
+            { id: 'report-stage', label: 'Report', available: true },
+            { id: 'review-stage', label: 'Review', available: Boolean(report && result && identification) },
+            { id: 'members-stage', label: 'Members', available: Boolean(report && result && identification) },
+            { id: 'templates-stage', label: 'Templates', available: Boolean(report && result && identification) },
+            { id: 'output-stage', label: 'Output', available: Boolean(report && result && identification && inspection) },
+          ].map((stage) => (
+            <li key={stage.id}>
+              {stage.available ? (
+                <a href={`#${stage.id}`} onClick={(event) => {
+                  event.preventDefault();
+                  focusStage(stage.id);
+                }}>{stage.label}</a>
+              ) : (
+                <span className="stage-unavailable" aria-disabled="true">{stage.label}</span>
+              )}
+            </li>
+          ))}
+        </ol>
+      </nav>
+
+      <section className="report-section">
+        <h2 id="report-stage" tabIndex={-1}>1. Choose your report</h2>
+        <label className="file-picker">
           Upload the CSV you downloaded from Scoutbook:{' '}
           <input
             type="file"
@@ -324,7 +376,7 @@ export function App() {
       {report && result && identification && (
         <>
           <section>
-            <h2>2. What was found</h2>
+            <h2 id="review-stage" tabIndex={-1}>2. What was found</h2>
             {isUnknown ? (
               <div role="alert">
                 {describeUnknownReport(
@@ -340,7 +392,7 @@ export function App() {
               </p>
             )}
 
-            <p>
+            <p className="report-counts">
               {result.summary.sourceRowCount} rows read, grouped into {result.summary.memberCount} members.
             </p>
             {describePartial(result.summary) && <p role="alert">{describePartial(result.summary)}</p>}
@@ -441,9 +493,15 @@ export function App() {
             refusal={outcome.refusal}
           />
 
-          <section>
+          <section className="spreadsheet-section">
             <h2>6. Download the spreadsheet</h2>
-            <button type="button" onClick={() => void onDownload()} disabled={blocked}>
+            <p className="optional-label">Optional export</p>
+            <p id="spreadsheet-purpose">
+              Download a cleaned Excel workbook to review the member data or use it as the data
+              source for a separate Word mail merge. This step is optional: you can create Word or
+              PDF documents here without downloading the spreadsheet.
+            </p>
+            <button type="button" aria-describedby="spreadsheet-purpose" onClick={() => void onDownload()} disabled={blocked}>
               Download spreadsheet
             </button>
             {isUnknown && !overrideId && Object.keys(manual).length === 0 && (
@@ -452,9 +510,19 @@ export function App() {
           </section>
 
           <ChooseTemplate
+            key={identification.reportTypeId ?? 'unknown'}
             reportTypeId={identification.reportTypeId}
             templateName={template?.name ?? null}
-            onTemplate={(bytes, name) => setTemplate({ bytes, name })}
+            starterId={uploadedTemplate ? null : starter?.id ?? null}
+            onStarter={(id) => {
+              setInspection(null);
+              setTemplate(null);
+              setLastTemplateId(id);
+            }}
+            onTemplate={(bytes, name) => {
+              setInspection(null);
+              setTemplate({ bytes, name });
+            }}
           />
 
           {templateError && <p role="alert">{templateError}</p>}
@@ -464,7 +532,7 @@ export function App() {
               <section>
                 <h2>8. Check the template</h2>
                 <p>
-                  Layout: <strong>{inspection.layout === 'record-block' ? 'several members per sheet' : 'one member per page'}</strong>.
+                  Layout: <strong>{!uploadedTemplate && starter ? `${starter.peoplePerPage} ${starter.peoplePerPage === 1 ? 'member' : 'members'} per page` : inspection.layout === 'record-block' ? 'several members per sheet' : 'one member per page'}</strong>.
                   Found {inspection.placeholderCounts.mergeField} Word merge{' '}
                   {inspection.placeholderCounts.mergeField === 1 ? 'field' : 'fields'} and{' '}
                   {inspection.placeholderCounts.textToken} typed{' '}
@@ -495,7 +563,7 @@ export function App() {
                   <p role="alert">
                     This template holds a row to an exact height, and {clipped.length}{' '}
                     {clipped.length === 1 ? 'member has' : 'members have'} more than fits. Their
-                    extra content will be cut off in the PDF: {clipped.join(', ')}.
+                    extra content will be cut off in the PDF: {clipped.map(formatMemberRows).join('; ')}.
                   </p>
                 )}
 
@@ -504,7 +572,7 @@ export function App() {
                     This template holds a line to an exact height smaller than its own text, so the
                     lines will print on top of each other — in Word as well as in the PDF. This
                     affects {overlapped.length}{' '}
-                    {overlapped.length === 1 ? 'member' : 'members'}: {overlapped.join(', ')}. Give
+                    {overlapped.length === 1 ? 'member' : 'members'}: {overlapped.map(formatMemberRows).join('; ')}. Give
                     that paragraph single or “at least” spacing in Word to fix it.
                   </p>
                 )}
@@ -546,10 +614,14 @@ export function App() {
                 </details>
               </section>
 
-              <section>
-                <h2>9. Produce documents</h2>
+              <section className="output-section">
+                <h2 id="output-stage" tabIndex={-1}>9. Produce documents</h2>
+                <dl className="output-summary">
+                  <div><dt>Selected members</dt><dd>{outcome.members.length} members</dd></div>
+                  <div><dt>Template</dt><dd>{template?.name}</dd></div>
+                </dl>
 
-                <fieldset>
+                <fieldset className="format-choices">
                   <legend>Format</legend>
                   {(
                     [
@@ -570,7 +642,7 @@ export function App() {
                   ))}
                 </fieldset>
 
-                <fieldset>
+                <fieldset className="delivery-choices">
                   <legend>Delivery</legend>
                   <label>
                     <input
@@ -611,10 +683,11 @@ export function App() {
                 )}
 
                 <p>
-                  <button type="button" onClick={() => void onMerge()} disabled={blocked || busy}>
+                  <button className="primary-action" type="button" aria-busy={busy} onClick={() => void onMerge()} disabled={blocked || busy}>
                     {busy ? 'Working…' : 'Download merged output'}
                   </button>
                 </p>
+                <p className="generation-status" role="status">{busy ? 'Preparing your documents...' : ''}</p>
               </section>
             </>
           )}

@@ -25,6 +25,7 @@ export type RunStyle = Omit<TextRun, 'text'>;
 /** Coordinates are top-left origin with y increasing downward; the adapter flips for PDF. */
 export interface PlacedText {
   readonly text: string;
+  readonly rotationDegrees?: number;
   readonly xPt: number;
   readonly baselinePt: number;
   readonly style: RunStyle;
@@ -357,7 +358,7 @@ function placeTable(
 ): void {
   for (const row of table.rows) {
     const heights = row.cells.map((cell) =>
-      blockHeight(cell.blocks, Math.max(cell.widthPt - CELL_PADDING * 2, 1), fonts, page),
+      cell.textDirection === 'btLr' ? 0 : blockHeight(cell.blocks, Math.max(cell.widthPt - CELL_PADDING * 2, 1), fonts, page),
     );
     const naturalHeight = Math.max(...heights, 0) + CELL_PADDING * 2;
     const rowHeight = resolveRowHeight(row, naturalHeight);
@@ -368,6 +369,12 @@ function placeTable(
 
     for (const cell of row.cells) {
       drawCellFrame(cell, pager, x, top, rowHeight);
+
+      if (cell.textDirection === 'btLr') {
+        placeRotatedCell(cell, pager, x, top, rowHeight, fonts, page);
+        x += cell.widthPt;
+        continue;
+      }
 
       const inner = new Pager({ ...page, heightPt: Number.MAX_SAFE_INTEGER });
       layoutBlocks(
@@ -402,6 +409,51 @@ function placeTable(
     }
 
     pager.y = top + rowHeight;
+  }
+}
+
+function placeRotatedCell(
+  cell: TableCell,
+  pager: Pager,
+  left: number,
+  top: number,
+  height: number,
+  fonts: FontLookup,
+  page: PageGeometry,
+): void {
+  const inner = new Pager({ ...page, marginTopPt: 0, heightPt: Number.MAX_SAFE_INTEGER });
+  const textWidth = Math.max(height - CELL_PADDING * 2, 1);
+  const textHeight = Math.max(cell.widthPt - CELL_PADDING * 2, 1);
+  layoutBlocks(cell.blocks, inner, 0, textWidth, fonts, { ...page, marginTopPt: 0 });
+  const originX = left + CELL_PADDING;
+  const originY = top + height - CELL_PADDING;
+  pager.overlapped ||= inner.overlapped;
+  pager.clipped ||= inner.clipped || inner.pages.length > 1;
+  for (const text of inner.pages[0]!.texts) {
+    if (text.baselinePt > textHeight) {
+      pager.clipped = true;
+      continue;
+    }
+    pager.current.texts.push({
+      ...text,
+      xPt: originX + text.baselinePt,
+      baselinePt: originY - text.xPt,
+      rotationDegrees: (text.rotationDegrees ?? 0) + 90,
+    });
+  }
+  for (const line of inner.pages[0]!.lines) {
+    if (Math.max(line.y1, line.y2) > textHeight) continue;
+    pager.current.lines.push({ ...line,
+      x1: originX + line.y1, y1: originY - line.x1,
+      x2: originX + line.y2, y2: originY - line.x2,
+    });
+  }
+  for (const rect of inner.pages[0]!.rects) {
+    if (rect.yPt + rect.heightPt > textHeight) continue;
+    pager.current.rects.push({ ...rect,
+      xPt: originX + rect.yPt, yPt: originY - rect.xPt - rect.widthPt,
+      widthPt: rect.heightPt, heightPt: rect.widthPt,
+    });
   }
 }
 

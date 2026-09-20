@@ -7,6 +7,18 @@ import { FIXTURE_PATH } from './helpers.js';
 
 let STARTER = '';
 
+test('explains the optional spreadsheet and can skip it (T160, FR-012a)', async ({ page }) => {
+  await page.goto('.');
+  await page.getByLabel(/Upload the CSV/).setInputFiles(FIXTURE_PATH);
+  const spreadsheet = page.getByRole('button', { name: 'Download spreadsheet', exact: true });
+  await expect(spreadsheet).toHaveAccessibleDescription(/Excel.*review.*data source.*Word mail merge/i);
+  await expect(spreadsheet).toHaveAccessibleDescription(/optional.*Word or PDF.*here/i);
+  await expect(page.getByRole('heading', { name: /Check the template/ })).toBeVisible();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: /Download merged output/ }).click();
+  expect((await download).suggestedFilename()).toBe('merged.docx');
+});
+
 test.beforeAll(() => {
   STARTER = join(mkdtempSync(join(tmpdir(), 'smm-')), 'award-cards.docx');
   writeFileSync(STARTER, findStarter('purchase-order-award-card')!.build());

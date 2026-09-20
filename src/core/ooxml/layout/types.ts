@@ -61,6 +61,7 @@ export interface CellBorders {
 
 export interface TableCell {
   readonly blocks: readonly Block[];
+  readonly textDirection?: 'btLr';
   readonly widthPt: number;
   readonly columnSpan: number;
   readonly shading?: string;

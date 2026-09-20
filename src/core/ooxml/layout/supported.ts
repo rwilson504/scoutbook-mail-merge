@@ -49,6 +49,7 @@ export const SUPPORTED_PDF_FEATURES: readonly SupportedFeatureGroup[] = [
       { element: 'w:tcBorders', label: 'Cell and table borders' },
       { element: 'w:shd', label: 'Cell shading' },
       { element: 'w:trHeight', label: 'Row height, both "at least" and "exactly"' },
+      { element: 'w:textDirection', label: 'Counterclockwise cell text (bottom-to-top) in exact-height rows' },
     ],
   },
   {

@@ -6,9 +6,29 @@ templates.
 
 This is the only contract a non-technical user is exposed to, so it is deliberately small.
 
-A Word template is uploaded for every run. You can download a starter template for your report,
-upload it unchanged, edit it in Word first, or bring your own file. Output format — Word, PDF, or
-both — is chosen per run and works the same way for any of these.
+Select a built-in template for immediate use, or upload your own Word file. Downloading a starter
+to edit in Word and upload is optional. Word, PDF, or both work with either source.
+
+The Purchase Order gallery offers simple four-up, colorful four-up, roomy two-up, a one-person
+recognition letter, and compact ten-up cards. Each shows a fictional sample-page preview that can be enlarged without
+changing selection. Selection and download remain available if a preview cannot load (FR-014g/h).
+Only the built-in template identifier may be remembered; uploaded files are never retained.
+
+### Compact ten-up (FR-014i)
+
+Portrait US Letter with half-inch margins holds two columns of five landscape cards. Each card
+is 3.75 by 1.95 inches with name, den, then awards. Arial sizes are 11pt name, 8pt den and 7pt awards.
+The entire text block rotates 90 degrees counterclockwise: its top points toward the card's left
+edge. The Word cell uses `<w:textDirection w:val="btLr"/>`; PDF and the preview retain that reading direction
+and wrap against the short card edge. The two-column, five-row sheet stays unchanged.
+Long lists retain all their text but may clip; the existing fit warning recommends a roomier style.
+
+The downloaded compact template holds one member prototype in the first cell, with `{/members}`
+in the neighboring cell. Keep the table's Word accessibility title (OOXML `w:tblCaption`)
+`scoutbook-compact-two-column-v1`: the merge adapter combines each repeated row's content into
+one card, then pairs consecutive cards left-to-right. The marker is removed from merged output.
+The same rule applies after re-upload and for single-member output; an odd last card gets an
+empty neighboring cell. Do not remove the marker or change the two-column grid when customizing.
 
 ## Placeholders
 
@@ -65,7 +85,7 @@ Both kinds of repetition may be combined — a record block holding an item list
 
 ## PDF-supported formatting
 
-PDF is produced from your uploaded template by re-drawing it, so it covers the set below exactly.
+PDF is produced from the selected built-in or uploaded template by re-drawing it, covering the set below.
 Anything outside the set is named as a warning before the PDF is produced (FR-016b) and may lay out
 differently. Unedited starter templates stay inside the set, so the warning never fires on one
 (FR-014c).
@@ -74,6 +94,9 @@ differently. Unedited starter templates stay inside the set, so the warning neve
 centre, right alignment; tables with borders and cell shading; table row heights, including rows set
 to an exact height; page size, orientation, and margins; manual page breaks; bulleted and numbered
 lists.
+
+Counterclockwise table-cell text (`btLr`) is supported in exact-height rows. Other text directions
+and rotated cells without an exact row height produce an unsupported-formatting warning.
 
 **Row heights**: a row set to grow to *at least* a height grows when its contents need more room; a
 row set to an *exact* height keeps that height, and anything that does not fit is cut off. Set an

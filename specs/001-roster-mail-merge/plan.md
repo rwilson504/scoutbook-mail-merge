@@ -16,8 +16,8 @@ normalized into text tags in a pre-compilation pass, so the rest of the pipeline
 placeholder syntax. Report types are shipped data, not code, which is what keeps adding a new export
 free of changes to the model or the writers.
 
-Every run uploads a Word template — either a starter template downloaded from the app, optionally
-edited, or the leader's own file — and then chooses Word output, PDF output, or both. There is one
+Each run selects a built-in Word template directly or uploads a custom template, then chooses
+Word output, PDF output, or both. Built-ins can optionally be downloaded for editing. There is one
 merge path for all templates. PDF is produced by walking the merged document's OOXML into a small
 layout model and drawing it with pdf-lib, covering the documented formatting subset and warning on
 anything outside it. That is the single largest piece of new work in this feature; see
@@ -28,7 +28,87 @@ height grows, a row held to an exact height keeps its geometry and clips — bec
 starter is cut from a shared sheet and a card that grows to fit its content stops lining up with the
 other cards on the page (FR-016c, FR-016d, FR-014c-i).
 
+The 2026-09-18 diagnostic correction keeps content-fit detection unchanged. `findUnfitMembers`
+returns source-row indexes for each affected member instead of identity keys, and the UI formats
+them as one-based data-row references (excluding the header), consistent with existing diagnostics.
+An end-to-end regression in `tests/e2e/privacy.spec.ts` exercises both alerts with invented members
+and asserts that names, keys, and item content never appear (FR-016d, FR-016f, FR-024, SC-006).
+
 ## Technical Context
+
+Compact rotation correction (FR-014i): set `w:textDirection=btLr` on the compact member cell, retained
+by two-column packing. Parse this direction for fixed-height rows; warn for unsupported directions
+or unconstrained rotated rows. Lay out rotated cell content in swapped inner dimensions, transform
+text baselines/underlines/shading counterclockwise, and draw PDF text with a 90-degree PDF rotation
+(PDF coordinates run upward). Keep border geometry and all horizontal-layout paths unchanged.
+Regenerate the actual compact preview and verify orientation, content fit, pagination and other
+templates through existing layout/fixture/browser checks. No dependencies or data model changes.
+
+Single-page UX refinement (FR-035/a, SC-019): preserve existing step components and conditional
+rendering. Add in-page navigation with heading focus, stable section IDs and a skip link in App;
+add IDs in FilterMembers/ChooseTemplate. Use existing React state for output summary and busy
+status; no new persisted state, packages or external assets. Refine existing CSS with light/dark
+tokens, five desktop gallery columns/two tablet columns, native radio-based segmented format
+controls, clearly secondary spreadsheet/template downloads and a primary output button. Keep
+navigation non-sticky to prevent focus occlusion at browser zoom. Extend existing gallery browser
+tests for keyboard navigation, retained selections, screenshots and axe in both color schemes.
+
+Design review: the original nine equally weighted sections lacked a navigation path; filter
+labels were tightly packed; spreadsheet/template downloads competed with the final action; the
+four-column gallery wrapped the fifth template into a tall second row. The refinement adds stage
+shortcuts, 44px choice targets, clear primary/secondary action styling, an output summary, and five
+compact desktop previews. Non-sticky navigation avoids covering headings or focused controls.
+All warnings and the storage notice stay expanded; progressive disclosure of diagnostics is not
+part of this change. Review screenshots in both color schemes at 1440px and 768px.
+
+Compact ten-up amendment (FR-014i, SC-018): retain the canonical member data and existing row-loop
+merge. Mark the compact template table with the nonvisual Word table caption
+`scoutbook-compact-two-column-v1`. After merging, the DOCX adapter stacks each member row's cell
+paragraphs into one card, then pairs cards into fixed-height rows, padding an odd pair with an
+empty cell. Apply the same operation to combined and per-member output, independent of registry
+identity, so downloaded/re-uploaded templates behave identically. Use portrait Letter, 0.5-inch
+margins, two 3.75-inch columns and five 1.95-inch rows (leaving room for Word's trailing paragraph).
+Use compact Arial text and existing clipping detection; add no new renderer or dependency.
+Validate grid structure, order, page counts, determinism, all-sample fit, explicit overflow,
+re-upload, previews, and gallery accessibility. This adapter step is necessary because the current
+member loop repeats rows, not independent cells across a row.
+
+Spreadsheet guidance (FR-012a): add concise static text beside the existing step 6 download button
+in `src/ui/App.tsx`, associated with the button using `aria-describedby`. No export behavior changes.
+Verify the explanation and optional nature in `tests/e2e/produce.spec.ts`, including a successful
+document download without first downloading the workbook.
+
+### Template gallery amendment (2026-09-19)
+
+FR-014a/b/g/h and SC-017 extend the existing registry and ChooseTemplate step, not the renderer.
+FR-014j supersedes the original simple four-up default: place `purchase-order-compact` first in
+the registry, followed by simple four-up, colorful four-up, roomy two-up, and recognition letter.
+Keep ID-based saved-choice restoration unchanged. Reuse the tested inline item-loop construction and exact row heights
+of 3600 twips (four-up) and 7200 twips (two-up) on US Letter with half-inch margins. Letters have
+no member loop; `mergeCombined` merges each member with `mergeOne`, joins parsed body nodes with
+page breaks, and retains the original package and final section properties. This FR-013d branch
+was missing and was exposed by the failing gallery fixture. Automatic item spacing allows long
+lists to continue. All styles use supported OOXML and identical canonical fields; the letter
+uses standard Arial after rendered-preview inspection showed Calibri prose spacing defects.
+
+Registry metadata adds people-per-page and preview asset paths. Generate PNG previews from the
+actual merged DOCX -> PDF using fictional sample members and the existing test-only PDF.js rasterizer;
+ship only images under `public/template-previews/`. A reproducible Playwright generation command
+regenerates these assets. No runtime viewer dependency, third-party assets, or loaded report data.
+Gallery cards use labelled radios, download buttons, and an enlarged image in a native dialog.
+Missing images expose an accessible fallback without disabling selection or download.
+
+App state distinguishes a built-in identifier from session-only uploaded bytes. Resolve remembered
+IDs against the current report, falling back to its first suitable starter; never reuse an
+incompatible built-in after report changes. Reuse inspection/merge for both sources and clear stale
+inspection while switching. Persist only an explicitly changed built-in identifier; report loading
+and preference hydration must not write storage. Custom uploads never replace the remembered ID.
+
+Verify all four templates with five-member pagination/content/determinism fixtures, browser
+selection/download/upload/reload/storage-blocked tests, same-origin preview loading, keyboard/dialog
+and axe checks, and desktop/tablet screenshots. Preserve phone guidance. Constitution I-V remain
+satisfied: no new dependencies, no canonical-model changes, synthetic-only previews. Existing
+dependency pinning drift and font-subsetting tasks remain outside this amendment.
 
 **Language/Version**: TypeScript 6.0.3, ES2022, targeting evergreen desktop and tablet browsers
 
@@ -129,7 +209,7 @@ src/
 │   ├── pdf/                  # pdf-lib drawing pass + font embedding
 │   ├── archive/              # fflate, fixed timestamps
 │   └── preferences/          # localStorage, trial-write detection
-├── templates/                # starter .docx templates, offered for download
+├── templates/                # starter templates, immediate use and optional download
 ├── fonts/                    # self-hosted metric-compatible TTFs
 └── ui/                       # React wizard; imports core/ and adapters/ only
 
@@ -149,8 +229,8 @@ boundary erodes silently.
 
 ## Spec amendments applied
 
-The always-upload clarification closed the PDF scope conflict rather than requiring the requirement
-to be narrowed. `spec.md` has been updated accordingly.
+The initial always-upload clarification closed the PDF scope conflict. Its upload-only workflow
+was superseded on 2026-09-19 by direct built-in selection; the historical changes below retain context.
 
 | Spec item | Change |
 |---|---|

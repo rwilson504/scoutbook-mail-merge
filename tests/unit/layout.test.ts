@@ -28,6 +28,48 @@ function run(text: string, properties = ''): string {
 const paragraphs = (result: ReturnType<typeof doc>): Paragraph[] =>
   result.blocks.filter((b): b is Paragraph => b.kind === 'paragraph');
 
+describe('counterclockwise cell text (T165, FR-014i)', () => {
+  it.each(['tbRl', 'btLr'])('warns rather than silently ignoring unsupported direction or row sizing: %s', (direction) => {
+    const layout = doc(`<w:tbl><w:tr><w:tc><w:tcPr><w:textDirection w:val="${direction}"/></w:tcPr>${para(run('Name'))}</w:tc></w:tr></w:tbl>`);
+    expect(layout.warnings.map((warning) => warning.feature)).toContain('cell text direction');
+  });
+
+  it('wraps against the short card edge and rotates underline strokes with text', () => {
+    const layout = doc(`<w:tbl><w:tblGrid><w:gridCol w:w="5400"/></w:tblGrid>
+      <w:tr><w:trPr><w:trHeight w:val="2808" w:hRule="exact"/></w:trPr>
+      <w:tc><w:tcPr><w:tcW w:w="5400" w:type="dxa"/><w:textDirection w:val="btLr"/></w:tcPr>
+      ${para(run('ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789', '<w:rPr><w:u/></w:rPr>'))}</w:tc></w:tr></w:tbl>`);
+    const output = paginate(layout, fonts);
+    const { texts, lines } = output.pages[0]!;
+    expect(texts).toHaveLength(2);
+    expect(texts[1]!.xPt).toBeGreaterThan(texts[0]!.xPt);
+    expect(texts[1]!.baselinePt).toBe(texts[0]!.baselinePt);
+    expect(lines).toHaveLength(2);
+    for (const line of lines) {
+      expect(line.x1).toBe(line.x2);
+      expect(line.y2).toBeLessThan(line.y1);
+    }
+    expect(output.clipped).toBe(false);
+  });
+
+  it('rotates the whole block bottom-to-top and advances paragraphs toward the right', () => {
+    const layout = doc(`<w:tbl><w:tblGrid><w:gridCol w:w="5400"/></w:tblGrid>
+      <w:tr><w:trPr><w:trHeight w:val="2808" w:hRule="exact"/></w:trPr>
+      <w:tc><w:tcPr><w:tcW w:w="5400" w:type="dxa"/><w:textDirection w:val="btLr"/></w:tcPr>
+      ${para(run('Name'))}${para(run('Den'))}${para(run('Awards'))}</w:tc></w:tr></w:tbl>`);
+    const table = layout.blocks[0] as Table;
+    expect(table.rows[0]!.cells[0]).toMatchObject({ textDirection: 'btLr' });
+    const output = paginate(layout, fonts);
+    const texts = output.pages[0]!.texts;
+    expect(texts.map((text) => text.text)).toEqual(['Name', 'Den', 'Awards']);
+    for (const text of texts) expect(text).toMatchObject({ rotationDegrees: 90 });
+    expect(texts[1]!.xPt).toBeGreaterThan(texts[0]!.xPt);
+    expect(texts[2]!.xPt).toBeGreaterThan(texts[1]!.xPt);
+    expect(texts[0]!.baselinePt).toBeCloseTo(72 + 140.4 - 5.4);
+    expect(output.clipped).toBe(false);
+  });
+});
+
 describe('page geometry (T069)', () => {
   it('defaults to Letter portrait with one-inch margins', () => {
     expect(doc(para(run('hi'))).page).toEqual({

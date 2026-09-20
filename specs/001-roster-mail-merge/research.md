@@ -11,6 +11,13 @@ providers** may be involved at runtime. Every decision below was filtered throug
 
 ## R1. Hosting and base path
 
+**2026-09-19 gallery decision (FR-014g/h)**: Extend the current deterministic template builders
+and use static PNG previews generated from their real merged PDF output with fictional data.
+Reuse Playwright and test-only PDF.js for generation. This avoids hand-drawn approximations that
+can drift from the document, runtime PDF.js weight, and report-derived preview data. Built-ins
+enter the same inspection and merge path as uploads; only registry IDs are persisted. This
+supersedes the upload-only workflow described in historical R8 context, not its PDF support scope.
+
 **Decision**: Static Vite build deployed to GitHub Pages as a **project site**, served from a
 subpath of the existing custom domain (`https://www.richardawilson.com/scoutbook-mail-merge/`).
 Vite `base` is set to `/scoutbook-mail-merge/`. A `.nojekyll` file is committed to the published

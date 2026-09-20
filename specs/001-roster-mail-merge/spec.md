@@ -12,6 +12,33 @@ workbook, and merge against a Word template to produce DOCX and PDF. Interface: 
 
 ## Clarifications
 
+### Session 2026-09-19
+
+- Q: Which way should the compact card's entire name, den and awards block rotate? → A: 90 degrees
+  counterclockwise, with the top of the text toward the left edge; retain the two-column, five-row grid.
+
+- Q: Should the refreshed interface remain one page or become a guided wizard? → A: One page with
+  quick navigation; improve scanning, grouping, controls and template previews while keeping all
+  steps directly accessible.
+
+- Follow-up request: add a fifth, super-compact landscape card with name, den, then awards;
+  two columns and five rows. This extends the original four-style choice (FR-014i).
+
+- Q: Should choosing a built-in template make it usable immediately without downloading and
+  uploading it again? → A: Yes. Leaders can use a built-in template immediately, optionally
+  download it for customization in Word, or upload their own. Requiring an upload every run is
+  too time-consuming for other troops. This supersedes the upload-every-run decision of 2026-08-24.
+- Q: Which four built-in layouts should the gallery offer? → A: Option B: simple four-up,
+  colorful four-up, roomy two-up, and a one-person letter.
+
+### Session 2026-09-18
+
+- Q: How should clipping and overlap warnings identify affected members without exposing report
+  values in diagnostics? → A: Use source-row references, not names or member keys, as approved in
+  the review follow-up. List each affected member's source data rows using one-based positions
+  excluding the header, consistent with other row diagnostics. This clarifies "name the affected
+  members" in the earlier answers; it does not create an exception to FR-024 or Constitution I.
+
 ### Session 2026-08-26
 
 - Q: Should the PDF reproduce Word's fixed line-height rules, or should the app say plainly that it
@@ -118,10 +145,9 @@ workbook, and merge against a Word template to produce DOCX and PDF. Interface: 
   preferences from a fixed allowlist — never anything derived from a loaded report. Preferences are
   convenience only, must be presented as such rather than as saved work, and the app must behave
   correctly when they are absent or wiped.
-- Q: Do leaders ever merge without supplying a Word file of their own? → A: No — a Word template is
-  always uploaded. Built-in templates become **starter templates** the leader downloads, optionally
-  edits in Word, and uploads. Output format (Word or PDF) is then chosen per run, and PDF must work
-  for any uploaded template, not only starters.
+- Q: Do leaders ever merge without supplying a Word file of their own? → A: Superseded by the
+  2026-09-19 clarification: built-in templates can be used directly. Downloading, editing in Word,
+  and uploading remains optional. Word and PDF output remain available for uploaded templates too.
 - Amendment (`/speckit-analyze` finding D1): FR-001c previously offered manual mapping *instead of*
   refusing an unrecognized file, which conflicted with the constitution's requirement that an
   unrecognized export format produce an actionable error naming the columns. Reworded so the error
@@ -189,10 +215,10 @@ correctly named columns — without any template or merged document being involv
 
 ### User Story 2 - Merge the report into a Word document (Priority: P2)
 
-The leader uploads a Word document containing merge placeholders — most often an award card listing
-what a scout earned, but equally a permission slip or a recharter letter. They either download one of
-the app's starter templates for their report type and upload it as-is, or edit it in Word first, or
-bring a template of their own. Placeholders may be Word's own merge fields, typed text tokens, or a
+The leader selects a built-in Word template for immediate use or uploads a document of their own —
+most often an award card listing what a scout earned, but equally a permission slip or a recharter
+letter. Built-in starter templates can also be downloaded, edited in Word, and uploaded when
+customization is needed. Placeholders may be Word's own merge fields, typed text tokens, or a
 mix of both. The app shows which placeholders it found and which report columns they map to, warns
 about any placeholder it cannot fill, and produces the merged output in the formats the leader chose.
 
@@ -208,9 +234,8 @@ the merged document, and confirm every member produced a correctly filled sectio
 1. **Given** a loaded report and a template with placeholders that all match report columns, **When**
    the leader runs the merge, **Then** a Word document is produced containing one filled copy per
    member.
-2. **Given** a loaded Purchase Order report, **When** the leader downloads the starter award card
-   template and uploads it unchanged, **Then** cards are produced without the leader editing anything
-   in Word.
+2. **Given** a loaded Purchase Order report, **When** the leader selects a built-in award card
+  template, **Then** it is ready to merge immediately, with no template download or upload required.
 3. **Given** a loaded Purchase Order report, **When** the leader browses starter templates, **Then**
    only templates suited to that report type are offered.
 4. **Given** a template built with Word's own merge fields, **When** the leader selects it, **Then**
@@ -235,6 +260,18 @@ the merged document, and confirm every member produced a correctly filled sectio
     member, each named from that member's record.
 13. **Given** two members whose records produce the same filename, **When** the archive is built,
     **Then** both files are present and distinguishable rather than one overwriting the other.
+14. **Given** a selected built-in template, **When** the leader requests Word, PDF, or both,
+  **Then** output is produced using that template without requiring an upload.
+15. **Given** a built-in template, **When** the leader downloads it, customizes it in Word, and
+  uploads it, **Then** the uploaded version replaces the built-in selection for the current run.
+16. **Given** an uploaded template, **When** the leader selects a built-in template, **Then** the
+  built-in replaces the uploaded template for the current run without changing the uploaded file.
+17. **Given** a Purchase Order report, **When** the leader opens the template gallery, **Then**
+  five distinct templates show sample-page previews and their people-per-page counts, with
+  an enlarged preview available before selection.
+18. **Given** five members whose awards fit the selected template, **When** combined output is
+  produced, **Then** either four-up template has two pages, two-up has three, and the letter
+  has five, while compact ten-up has one; no member is repeated to fill the last page.
 
 ---
 
@@ -363,7 +400,8 @@ on defaults.
 - **Very large report** (several thousand rows): the app either completes or reports progress
   rather than appearing frozen.
 - **Leader reloads the browser mid-session**: no report data survives the reload, and the app states
-  that files must be re-selected.
+  that the report and any custom template must be re-selected. A remembered built-in template
+  choice does not require an upload.
 - **Leader opens the app on a phone**: the app explains that the workflow needs a larger screen
   instead of presenting controls the leader cannot complete.
 - **Browser refuses to store preferences** (private window, storage disabled): the app runs normally
@@ -456,6 +494,9 @@ on defaults.
 
 - **FR-012**: The app MUST let the user download a spreadsheet workbook containing the normalized
   records with a single header row usable as a mail-merge data source.
+- **FR-012a**: Beside the spreadsheet download, the app MUST explain that the workbook is useful
+  for reviewing cleaned member data in Excel or as a data source for a separate Word mail merge.
+  It MUST make clear that this download is optional when producing Word or PDF documents in the app.
 - **FR-013**: The app MUST accept a user-supplied Word template and produce a merged Word document
   from the current member records.
 - **FR-013a**: The app MUST support an *item list section* in the template that renders one entry per
@@ -471,9 +512,11 @@ on defaults.
   members per sheet — before producing output.
 - **FR-014**: The app MUST treat the uploaded template as read-only and MUST write merged output to a
   new file.
-- **FR-014a**: The app MUST require a Word template to be uploaded before a merge, for every run.
+- **FR-014a**: The app MUST allow a built-in Word template to be selected and used immediately
+  without downloading or uploading it. A merge requires an active built-in or uploaded template;
+  selecting either MUST replace the previous active template for the current run.
 - **FR-014b**: The app MUST ship **starter templates**, MUST present them filtered to the identified
-  report type, and MUST let the leader download one to upload as-is or edit in Word first.
+  report type, and MUST offer both immediate use and an optional Word download for customization.
 - **FR-014c**: Starter templates MUST stay within the supported PDF formatting set, so the
   unsupported-formatting warning never fires on an unedited starter.
 - **FR-014c-i**: The award card starter MUST set an exact card height, so every card on a sheet is
@@ -481,10 +524,32 @@ on defaults.
   be chosen to fit the item counts a real report produces, so cutting off a scout's awards stays the
   exception rather than the norm.
 - **FR-014d**: Users MUST be able to upload a template of their own instead of a starter.
-- **FR-014e**: The app MUST let the leader choose Word output, PDF output, or both, for any uploaded
-  template.
+- **FR-014e**: The app MUST let the leader choose Word output, PDF output, or both, for any built-in
+  or uploaded template.
 - **FR-014f**: When the report type was not identified, the app MUST NOT offer starter templates that
   depend on that type's fields, and MUST say why.
+- **FR-014g**: The Purchase Order gallery MUST offer five built-in templates: simple
+  black-and-white four-up cards, colorful four-up cards, roomy two-up cards, and a one-person
+  recognition letter, and compact ten-up cards (FR-014i). Each MUST include the member's name, den, and earned items with quantities.
+  Card layouts MUST use equal fixed heights within each style. The letter MUST start each member
+  on a new page and may continue onto more pages when their items require it.
+- **FR-014h**: Each gallery entry MUST show a sample-page preview, its name, and its people-per-page
+  count, with an enlarged preview available without selecting it. Previews MUST represent the
+  actual template using fictional sample data, never the loaded report, and use same-origin assets.
+  A failed preview MUST NOT prevent template selection, download, or custom upload.
+- **FR-014i**: Compact ten-up cards MUST be wider than tall, arranged in two columns and five rows
+  on portrait US Letter paper, filled left-to-right then top-to-bottom. Each card MUST place the
+  name first, den underneath, and all awards with quantities below that in the block's reading
+  direction. The entire text block MUST rotate 90 degrees counterclockwise, with its
+  top pointing toward the left edge, identically in Word, PDF and the sample preview. Name, den and
+  awards retain their order in the rotated reading direction. Wrapping and fit checks MUST use
+  the rotated text area's dimensions. Other templates MUST remain unchanged. Card dimensions MUST
+  remain fixed; oversized content MUST use the existing fit warning, never silently drop awards.
+  An odd final member MUST leave the neighboring card blank. Direct use, downloaded-template
+  re-upload, per-member output, and sample previews MUST retain this layout.
+- **FR-014j**: Compact ten-up MUST appear first in the Purchase Order template gallery and be the
+  default when no valid saved template choice exists. A valid saved choice MUST still be restored.
+  The remaining templates MUST retain their relative order.
 - **FR-015**: The app MUST let the user choose between a single combined merged document and one
   document per member.
 - **FR-015a**: When one document per member is chosen, the app MUST deliver the results as a single
@@ -496,7 +561,7 @@ on defaults.
   MUST warn before producing anything. The warning MUST give the leader an idea of the size and the
   time involved, MUST offer the combined PDF as an alternative, and MUST let the leader continue
   anyway. The app MUST NOT refuse the request, and MUST NOT begin producing without warning.
-- **FR-016**: The app MUST be able to produce the merged result as PDF for any uploaded template,
+- **FR-016**: The app MUST be able to produce the merged result as PDF for any built-in or uploaded template,
   reproducing a documented set of supported Word formatting features exactly.
 - **FR-016a**: The app MUST publish which Word formatting features are supported in PDF output.
 - **FR-016b**: The app MUST detect formatting in the supplied template that falls outside the
@@ -506,17 +571,19 @@ on defaults.
   room, and a row set to an exact height MUST keep that height regardless of content, so a sheet
   laid out for card stock keeps its geometry.
 - **FR-016d**: When content does not fit a row held to an exact height, the app MUST clip it to the
-  row and MUST name the affected members before producing the PDF, identifying them by member
-  rather than by the content that was cut.
+  row and MUST identify the affected members before producing the PDF using each member's source
+  data row positions (one-based, excluding the header). It MUST NOT display names, member keys,
+  or the content that was cut in this diagnostic (FR-024).
 - **FR-016e**: The PDF MUST reproduce a line height set in the template, following the same rule
   Word applies: a line set to grow to at least a height MUST grow when its content needs more room,
   and a line set to an exact height MUST keep that height regardless of content. The app MUST NOT
   silently substitute automatic spacing for either rule, because a template that looks correct in
   the PDF would then print differently from Word.
 - **FR-016f**: When a line held to an exact height is too small for its own text, the app MUST
-  reproduce the resulting overlap rather than quietly spacing the lines out, and MUST name the
-  affected members before producing the PDF, identifying them by member rather than by the text
-  that overlapped.
+  reproduce the resulting overlap rather than quietly spacing the lines out, and MUST identify
+  affected members before producing the PDF using each member's source data row positions
+  (one-based, excluding the header). It MUST NOT display names, member keys, or the text that
+  overlapped in this diagnostic (FR-024).
 - **FR-017**: The app MUST list every template placeholder it could not match to a member field
   before the merge runs.
 - **FR-017a**: The app MUST recognize both Word merge fields and typed text tokens as placeholders,
@@ -581,6 +648,20 @@ on defaults.
 - **FR-033**: Users MUST be able to clear all stored preferences from within the app.
 - **FR-034**: The app MUST NOT offer to store reports, templates, or produced output on the device.
 
+### Single-page workflow
+
+- **FR-035**: Keep the workflow on one page and provide keyboard-accessible jump navigation to
+  Report, Review, Members, Templates and Output. Destinations MUST become available only when
+  their content exists. Navigation MUST move focus to the destination heading and retain all
+  loaded data and choices without writing new preferences. Keep existing warnings and the privacy
+  notice visible, and keep the phone guard unchanged.
+- **FR-035a**: Distinguish the final document download as the primary action, label spreadsheet
+  export as optional, show the selected member count and template at output, and expose document
+  generation as an accessible busy state. Use larger clickable labels for radio/checkbox choices,
+  visible keyboard focus and disabled states, compact real template previews, and readable tables.
+  Styling MUST remain legible in light/dark mode on desktop and tablet with no horizontal page
+  overflow or controls hidden under navigation. Load no external assets or fonts.
+
 ### Key Entities
 
 - **Source Report**: The file the user selects. Has a source filename, a set of columns, and a set of
@@ -601,14 +682,14 @@ on defaults.
   member collapse into several Earned Items on one record; a quantity greater than one stays a single
   Earned Item.
 - **Merge Template**: A Word document containing placeholders, expressed as Word merge fields, typed
-  text tokens, or a mix. Always uploaded by the leader, whether it began as a downloaded starter
-  template or as their own file. Read-only input. Has a discovered set of placeholder names, each
+  text tokens, or a mix. Selected directly from the built-in starters or uploaded by the leader.
+  Read-only input. Has a discovered set of placeholder names, each
   either matched or unmatched to a Member Record field; an optional *item list section* that repeats
   per Earned Item; and an optional *record block* that repeats per member to place several members on
   one sheet. A template with no record block yields one member per page.
 - **Starter Template**: A Word document shipped with the app and associated with one or more Report
-  Types. Offered for download, never merged directly — it becomes a Merge Template only once the
-  leader uploads it.
+  Types. Available for immediate use as the active Merge Template and for optional download and
+  customization. Only its built-in identifier may be remembered, never uploaded template contents.
 - **Field Mapping**: The correspondence between source columns / template placeholders / output column
   names and Member Record fields. Each mapping is either auto-detected or set manually by the leader.
   Surfaced to the user so mismatches are visible before output is produced.
@@ -651,7 +732,15 @@ on defaults.
 - **SC-011**: Adding support for a further report type requires no change to the record model, the
   output formats, or existing report types.
 - **SC-012**: A leader can go from a downloaded Purchase Order report to printed award cards without
-  opening Word at any point.
+  opening Word or downloading or uploading a template at any point, using a built-in template.
+- **SC-017**: All five gallery templates can be previewed, selected without a template upload,
+  downloaded for editing, and merged into Word and PDF. For five sample members whose items fit,
+  combined output contains respectively one, two, two, three, and five pages in gallery order
+  (compact ten-up, simple four-up, colorful four-up, roomy two-up, recognition letter).
+- **SC-018**: Eleven members with fitting award lists produce two compact pages, with ten distinct
+  cards on the first page and one populated card on the second; all names and awards remain in order.
+  Each populated Word cell specifies bottom-to-top text; PDF text and the actual preview visibly
+  rotate the whole block 90 degrees counterclockwise without rotating the grid.
 - **SC-013**: The complete workflow succeeds with device storage emptied or blocked, differing from a
   returning leader's experience only in which options start pre-selected.
 - **SC-014**: Zero values originating in a loaded report can be found in device storage after a
@@ -662,6 +751,11 @@ on defaults.
   to one produced before that change, verified by comparing the rendered pages themselves. A file
   that validates structurally and yields correct extracted text is NOT sufficient evidence, because
   a page can satisfy both while printing blank.
+
+- **SC-019**: At desktop and tablet widths, a keyboard user can jump from the report to each
+  available stage, change a template, revisit member filters without losing choices, and download
+  output. Browser checks MUST find no accessibility violations in both color schemes, no horizontal
+  page overflow, and visible selected, disabled and keyboard-focus states.
 
 ## Assumptions
 
@@ -690,9 +784,9 @@ on defaults.
   but it is not storage: nothing from a loaded report is kept, and everything still works when the
   preferences are absent. Report type definitions are part of the shipped app rather than stored user
   data, and manual column mappings last only for the current session.
-- **A Word template is always uploaded**: The app ships starter templates for the report types it
-  knows, but they are downloaded and uploaded rather than merged in place. Designing a custom
-  template remains the leader's responsibility.
+- **Built-in or uploaded Word template**: The app ships starter templates for the report types it
+  knows, ready for immediate use without an upload. Downloading a starter for customization is
+  optional; designing and uploading a custom template remains the leader's responsibility.
 - **Single report at a time**: Merging or comparing multiple report files in one session is out of
   scope.
 - **Sample data**: All development and testing fixtures are de-identified sample exports under

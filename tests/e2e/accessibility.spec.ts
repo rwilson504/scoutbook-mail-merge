@@ -66,6 +66,10 @@ test.describe('the wizard is usable without sight or a mouse (T104)', () => {
     await page.goto('.');
 
     await page.keyboard.press('Tab');
+    await expect(page.getByRole('link', { name: 'Skip to report' })).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('heading', { name: /Choose your report/ })).toBeFocused();
+    await page.keyboard.press('Tab');
 
     const focused = await page.evaluate(() => {
       const el = document.activeElement as HTMLElement | null;

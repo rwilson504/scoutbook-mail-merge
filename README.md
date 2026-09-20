@@ -4,7 +4,7 @@ Turn a Scouting America roster CSV (exported from <https://advancements.scouting
 mail-merge-ready output, entirely in your browser:
 
 - **Excel workbook** — cleaned, normalized columns ready to use as a Word mail-merge data source
-- **DOCX** — merged directly against a Word template you supply
+- **DOCX** — merged directly against a built-in or uploaded Word template
 - **PDF** — that merged output rendered to PDF, without Word and without a conversion service
 
 **Your report never leaves your device.** There is no server, no upload, and no third-party service.
@@ -12,15 +12,31 @@ The file you pick is read in the browser tab and discarded when you close it.
 
 ## Using it
 
+Compact ten-up cards keep the two-column, five-row sheet, with the name, den and awards block
+rotated 90 degrees counterclockwise (top of text toward the card's left edge) in Word and PDF.
+Compact ten-up appears first and is selected by default unless you have a valid saved template choice.
+
 1. Download a report from <https://advancements.scouting.org/>.
 2. Open the app and choose that CSV. It identifies the report and shows what it found — including
    any rows it had to reject, and any values it could not normalize.
-3. Download a starter template, or upload a Word template of your own.
+3. Preview and select a built-in template for immediate use, or upload a Word template of your own.
 4. Filter to the members you want, pick your columns, and produce the output.
+
+The workflow stays on one page. Use the Report, Review, Members, Templates, and Output shortcuts
+to revisit available stages without losing your selections. Keyboard users can skip directly to
+the report; each shortcut focuses its destination heading. The output section summarizes your
+selected member count and template beside the format/delivery choices and primary download action.
+The interface follows your system's light/dark preference, with no additional settings stored.
+
+The spreadsheet download is optional. Use the cleaned workbook to review member data in Excel or
+as the data source for a separate Word mail merge. You do not need to download it to produce Word
+or PDF documents in this app.
 
 Anything that would surprise you is reported *before* files are produced: unmatched placeholders,
 members missing values a template needs, formatting the PDF renderer does not support, and cards
-whose contents were clipped to fit a fixed-height row.
+whose contents will be clipped or whose lines will overlap because of fixed heights. Those
+content-fit warnings identify each affected member by their source data rows, numbered from 1
+after the header, never by names or member keys.
 
 ## Supported reports
 
@@ -35,6 +51,28 @@ Adding a further report type is a new definition under `src/core/reports/definit
 change the record model, the output formats, or any existing report type.
 
 ## Writing a template
+
+### Built-in gallery
+
+| Template | Layout |
+| --- | --- |
+| Simple four-up | Four black-and-white award cards per page |
+| Colorful four-up | Four cards with green accents and shaded name panels |
+| Roomy two-up | Two half-page cards with extra space for awards |
+| Recognition letter | Each member starts on a new page; long award lists can continue |
+| Compact ten-up | Two columns of five small landscape cards, with name, den, then awards |
+
+Select a template and produce Word, PDF, or both without downloading or uploading a template file.
+Each preview shows fictional sample data from the actual template and can be enlarged. Previews
+never use your loaded report. Download Word is optional, for customization and re-uploading.
+Your last selected built-in is remembered when browser storage is available; uploaded files are not.
+
+Card heights are fixed so cut lines remain aligned. For unusually long award lists, use the roomy
+cards or the letter, and review any content-fit warnings before printing.
+
+Compact cards measure 3.75 by 1.95 inches on portrait US Letter paper. Award text is 7pt to keep
+the cards small. When customizing that template in Word, retain its table accessibility title
+`scoutbook-compact-two-column-v1`; it tells the app to fill the cards across two columns.
 
 Placeholders can be **Word merge fields** (Insert → Quick Parts → Field → MergeField) or **typed
 text tokens** like `{First Name}`. Both work, and both can appear in the same document.
@@ -79,6 +117,18 @@ npm run test:e2e       # browser tests (Playwright)
 `src/core/` is pure and I/O-free — no DOM, no filesystem, no document libraries; ESLint enforces it.
 Everything touching the outside world lives in `src/adapters/`, which is what keeps the
 transformation logic deterministic and testable.
+
+Regenerate the fictional gallery PNGs after changing a template (PowerShell):
+
+```powershell
+$env:UPDATE_TEMPLATE_PREVIEWS = '1'
+npx playwright test tests/e2e/template-gallery.spec.ts --grep 'preview assets' --workers=1
+Remove-Item Env:UPDATE_TEMPLATE_PREVIEWS
+```
+
+The regular browser suite verifies the images against fresh renders. PDF.js is used only by tests
+and preview generation, never shipped as a runtime viewer. Automated checks cover content and PDF
+pagination; inspect the downloaded DOCX in Word before relying on physical cut lines.
 
 ## Spec-Driven Development
 

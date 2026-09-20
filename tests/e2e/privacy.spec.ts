@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { makeDocx, textRun } from '../docx-helpers.js';
 import {
   dumpLocalStorage,
   fixtureValues,
@@ -13,6 +14,56 @@ const ALLOWED_KEYS = [
   'lastTemplateId',
   'includedColumns',
 ];
+
+test('content-fit warnings identify source rows without report values (T155, FR-024)', async ({ page }) => {
+  const report = [
+    'First Name,Last Name,Den Type,Den Number,Quantity,SKU,Item Type,Price,Item Name,Date Earned',
+    'Rowan,Fairweather,wolves,3,1,9001,Adventure,4.50,Trail Skills,4/12/2026',
+    'Casey,Meadow,bears,2,1,9002,Adventure,4.50,Water Skills,4/12/2026',
+    'Rowan,Fairweather,wolves,3,1,9003,Adventure,4.50,Camp Skills,4/12/2026',
+  ].join('\n');
+  const template = makeDocx(
+    '<w:tbl><w:tblGrid><w:gridCol w:w="6000"/></w:tblGrid><w:tr>' +
+      '<w:trPr><w:trHeight w:val="20" w:hRule="exact"/></w:trPr><w:tc>' +
+      '<w:p><w:pPr><w:spacing w:line="20" w:lineRule="exact"/></w:pPr>' +
+      textRun('{FirstName} {LastName}') +
+      textRun('{#items}') + '<w:r><w:br/></w:r>' + textRun('{label}{/items}') +
+      '</w:p></w:tc></w:tr></w:tbl>' +
+      '<w:p><w:pPr><w:spacing w:line="20" w:lineRule="exact"/></w:pPr>' +
+      textRun('{FirstName}') + '<w:r><w:br/></w:r>' + textRun('{LastName}') + '</w:p>',
+  );
+
+  await page.goto('.');
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'invented.csv', mimeType: 'text/csv', buffer: Buffer.from(report),
+  });
+  await page.locator('input[type="file"]').nth(1).setInputFiles({
+    name: 'fixed-heights.docx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    buffer: Buffer.from(template),
+  });
+  await page.getByRole('radio', { name: 'PDF', exact: true }).check();
+
+  const clipped = page.getByRole('alert').filter({ hasText: 'extra content will be cut off' });
+  const overlapped = page.getByRole('alert').filter({ hasText: 'lines will print on top of each other' });
+  for (const warning of [clipped, overlapped]) {
+    await expect(warning).toBeVisible();
+    const diagnostic = (await warning.innerText()).toLowerCase();
+    for (const value of ['rowan', 'fairweather', 'casey', 'meadow', 'wolf', 'bear', 'trail skills', 'water skills', 'camp skills']) {
+      expect(diagnostic).not.toContain(value);
+    }
+    await expect(warning).toContainText('source data rows 1, 3');
+    await expect(warning).toContainText('source data row 2');
+  }
+
+  await page.locator('input[type="file"]').nth(1).setInputFiles({
+    name: 'automatic-heights.docx',
+    mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    buffer: Buffer.from(makeDocx(`<w:p>${textRun('{FirstName} {LastName}')}</w:p>`)),
+  });
+  await expect(clipped).toBeHidden();
+  await expect(overlapped).toBeHidden();
+});
 
 /**
  * Storage is on by default, so a write is triggered by changing an allowlisted choice rather than

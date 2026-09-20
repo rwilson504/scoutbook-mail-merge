@@ -1,4 +1,6 @@
 import { TemplateHandler } from 'easy-template-x';
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
+import { at, childrenNamed, firstNamed, isElement, parseXml, type XmlNode } from '../../core/ooxml/xml.js';
 import type { TemplateData } from 'easy-template-x';
 import type { MemberRecord } from '../../core/model/member-record.js';
 import { RECORD_BLOCK_TAG, memberData } from '../../core/ooxml/match-placeholders.js';
@@ -17,6 +19,27 @@ export async function mergeCombined(
   inspection: TemplateInspection,
   members: readonly MemberRecord[],
 ): Promise<Uint8Array> {
+  if (inspection.layout === 'one-per-page' && members.length > 0) {
+    const files = await Promise.all(members.map((member) => mergeOne(inspection, member)));
+    const entries = unzipSync(files[0]!);
+    const root = parseXml(strFromU8(entries['word/document.xml']!));
+    const body = firstNamed(root, 'w:body')!;
+    const section = firstNamed(body, 'w:sectPr');
+    const children: XmlNode[] = [];
+    for (const [index, file] of files.entries()) {
+      if (index > 0) children.push(parseXml('<w:p><w:r><w:br w:type="page"/></w:r></w:p>'));
+      const memberRoot = parseXml(strFromU8(unzipSync(file)['word/document.xml']!));
+      children.push(...firstNamed(memberRoot, 'w:body')!.children.filter(
+        (node) => !isElement(node) || node.name !== 'w:sectPr',
+      ));
+    }
+    if (section) children.push(section);
+    entries['word/document.xml'] = strToU8(serializeXml({
+      ...root,
+      children: root.children.map((node) => node === body ? { ...body, children } : node),
+    }));
+    return makeDeterministic(zipSync(entries));
+  }
   const handler = new TemplateHandler();
   const data = {
     [RECORD_BLOCK_TAG]: members.map((member) =>
@@ -25,7 +48,59 @@ export async function mergeCombined(
   };
 
   const result = await handler.process(toBlobLike(inspection.bytes), data as TemplateData);
-  return makeDeterministic(new Uint8Array(result));
+  return makeDeterministic(packCompactCards(new Uint8Array(result)));
+}
+
+function packCompactCards(bytes: Uint8Array): Uint8Array {
+  const entries = unzipSync(bytes);
+  const root = parseXml(strFromU8(entries['word/document.xml']!));
+  let changed = false;
+  const transform = (node: XmlNode): XmlNode => {
+    if (!isElement(node)) return node;
+    if (node.name !== 'w:tbl' || at(node, 'w:tblPr', 'w:tblCaption')?.attrs['w:val'] !== 'scoutbook-compact-two-column-v1') {
+      return { ...node, children: node.children.map(transform) };
+    }
+    changed = true;
+    const sourceRows = childrenNamed(node, 'w:tr');
+    const cards = sourceRows.map((row) => {
+      const cells = childrenNamed(row, 'w:tc');
+      return {
+        ...cells[0]!,
+        children: [
+          ...cells[0]!.children,
+          ...cells.slice(1).flatMap((cell) => cell.children.filter((child) => !isElement(child) || child.name !== 'w:tcPr')),
+        ],
+      };
+    });
+    const rows: XmlNode[] = [];
+    for (let index = 0; index < cards.length; index += 2) {
+      const row = sourceRows[index]!;
+      rows.push({ ...row, children: [
+        ...row.children.filter((child) => isElement(child) && child.name === 'w:trPr'),
+        cards[index]!,
+        cards[index + 1] ?? parseXml('<w:tc><w:tcPr><w:tcW w:w="5400" w:type="dxa"/></w:tcPr><w:p/></w:tc>'),
+      ] });
+    }
+    return { ...node, children: [
+      ...node.children.filter((child) => !isElement(child) || child.name !== 'w:tr').map((child) =>
+        isElement(child) && child.name === 'w:tblPr'
+          ? { ...child, children: child.children.filter((property) => !isElement(property) || property.name !== 'w:tblCaption') }
+          : child),
+      ...rows,
+    ] };
+  };
+  const packed = transform(root);
+  if (!changed) return bytes;
+  entries['word/document.xml'] = strToU8(serializeXml(packed));
+  return zipSync(entries);
+}
+
+function serializeXml(node: XmlNode): string {
+  const escape = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  if (!isElement(node)) return escape(node.text);
+  const attributes = Object.entries(node.attrs).map(([name, value]) => ` ${name}="${escape(value)}"`).join('');
+  return `<${node.name}${attributes}>${node.children.map(serializeXml).join('')}</${node.name}>`;
 }
 
 /** One document per member, for per-member delivery and for templates with no record block. */
@@ -41,5 +116,5 @@ export async function mergeOne(
     inspection.layout === 'record-block' ? { ...scoped, [RECORD_BLOCK_TAG]: [scoped] } : scoped;
 
   const result = await handler.process(toBlobLike(inspection.bytes), data as TemplateData);
-  return makeDeterministic(new Uint8Array(result));
+  return makeDeterministic(packCompactCards(new Uint8Array(result)));
 }

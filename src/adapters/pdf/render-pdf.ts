@@ -1,4 +1,4 @@
-import { PDFDocument, StandardFonts, rgb, type PDFFont } from 'pdf-lib';
+import { PDFDocument, StandardFonts, degrees, rgb, type PDFFont } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
 import type { FontStyle } from '../../core/ooxml/font-map.js';
 import type { LayoutDocument, LayoutWarning } from '../../core/ooxml/layout/types.js';
@@ -148,6 +148,7 @@ function drawPage(
     if (safe === '') continue;
 
     page.drawText(safe, {
+      ...(text.rotationDegrees ? { rotate: degrees(text.rotationDegrees) } : {}),
       x: text.xPt,
       y: flip(text.baselinePt),
       size: style.sizePt,

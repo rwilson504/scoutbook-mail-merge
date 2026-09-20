@@ -415,3 +415,47 @@ and warn is a requirements question, so it goes to `/speckit-clarify` before any
 - [X] T153 Name those members before the PDF is produced, by member and never by the text that overlapped, in src/ui/ per FR-016f, FR-024. A second alert beside the clipped-row one, saying the lines will print on top of each other in Word as well as the PDF, and pointing at the paragraph spacing to change
 - [X] T154 Cover the rules with fixture tests and confirm by eye that a template with a deliberately small exact line height renders the same overlap the Word file shows, since this defect survived every structural check, in tests/ per FR-016e, FR-016f, SC-016. Five tests in tests/unit/layout.test.ts covering both rules and both overlap outcomes. Confirmed by eye: a 1pt exact line renders the same unreadable overlap the reporter saw in Word, and the same content with automatic spacing renders three clean lines. The first draft of the test put `<w:br/>` directly under `<w:p>`, which is not valid OOXML and was correctly ignored — the test was wrong, not the parser
 
+## Phase 15: Convergence
+
+The historical upload-only tasks below are superseded for built-ins by Phase 16; custom upload
+coverage and the existing inspection/merge path remain required.
+
+Scoped review on 2026-09-18 found that the content-fit alerts display member keys derived from names
+and den values. The clarification preserves identification through row positions, not report values.
+
+- [X] T155 CRITICAL - Add a failing invented-data browser regression for clipped-row and overlapping-line diagnostics in tests/e2e/privacy.spec.ts, then return member source-row indexes from src/ui/produce.ts and render one-based data-row references in src/ui/App.tsx; update README.md and verify both warnings remain actionable without names, member keys, or item content per Constitution I, FR-016d, FR-016f, FR-024, SC-006 (contradicts). Verified 2026-09-18: regression failed on an invented name before the fix; both alerts now identify grouped source rows and clear when the template is replaced. Production build and lint pass, 272 unit/fixture tests pass, and 33 browser tests pass; the five pre-existing T137 subsetting tests remain skipped.
+
+## Phase 16: Template gallery (US2, US3, US5)
+
+Scope: approved 2026-09-19 direct use and option B. Independent test: load a sample report,
+preview and select any of four templates without uploading Word, produce Word/PDF, then exercise
+custom upload and return-visit restoration. No dependency on unfinished T137/T143.
+
+- [X] T156 [US2] Extend tests/fixtures/starter-template.test.ts for four styles, supported formatting, item content, deterministic output and five-member page counts 2/2/3/5; implement builders in src/templates/purchase-order-award-card.ts and registry metadata in src/templates/index.ts; update the Purchase Order template IDs in src/core/reports/ per FR-014c/g, FR-013b/d, SC-017. The failing letter fixture exposed the missing no-record-block branch in src/adapters/docx/merge-docx.ts; combined letters now merge each member and join parsed bodies with page breaks (FR-013d).
+- [X] T157 [US2] Build accessible selection, download, enlarged preview and image-failure fallback in src/ui/steps/ChooseTemplate.tsx and src/styles.css; connect built-in/custom selection, stale-inspection clearing and remembered built-in IDs in src/ui/App.tsx per FR-014a/b/d/e/h, FR-028/029/030/031.
+- [X] T158 [US3] Generate fictional merged-page PNGs in public/template-previews/ using the existing PDF.js rasterizer with a reproducible generation mode in tests/e2e/template-gallery.spec.ts; cover direct Word/PDF output, optional download, upload switching, preview errors, keyboard/dialog accessibility, restoration, blocked storage and same-origin requests per FR-014h, SC-007/013/014/017. Eight focused browser tests pass; preview inspection prompted using supported Arial for the letter to avoid the existing Calibri prose spacing defect.
+- [X] T159 Update README.md with gallery layouts and preview-regeneration command; run focused tests, full unit/browser suites, lint/build, and desktop/tablet/phone checks for src/ui/steps/ChooseTemplate.tsx per FR-026/027 and SC-017. Verified 2026-09-19: 276 unit/fixture tests and 41 browser tests pass; five existing subsetting tests remain skipped. Lint and production build pass. Desktop/tablet gallery screenshots reviewed, phone guidance and keyboard/dialog/axe checks pass, previews match fresh renders. Human Word-print verification of physical pagination and cut lines remains outstanding; no Word application automation was available.
+
+Dependencies: T156 -> T157 -> T158 -> T159. Template fixture testing and browser scenario authoring
+can proceed independently after registry metadata settles; no parallel agent execution required.
+
+## Phase 17: Spreadsheet purpose (US1)
+
+- [X] T160 [US1] Add purpose and optional-download guidance beside step 6 in src/ui/App.tsx, link it to the button for assistive technology, update README.md, and verify the guidance plus document production without spreadsheet download in tests/e2e/produce.spec.ts per FR-012a. No transformation or output changes. Focused Playwright regression passed, including production build/typecheck; editor diagnostics clean.
+
+## Phase 18: Compact ten-up cards (US2)
+
+- [X] T161 [US2] Implement compact template and caption-driven two-column packing in the DOCX adapter; extend existing starter fixtures for FR-014i / SC-018 including overflow, odd count, per-member and determinism. All 40 focused template/merge/report-definition checks pass, including all-sample fit and explicit overflow.
+- [X] T162 [US2] Register the fifth template, generate its actual sample preview, verify direct output/re-upload and responsive gallery, and update template-authoring/README/quickstart documentation per FR-014i. Preview and desktop/tablet screenshots visually checked; 44 browser tests pass (five existing skips), build/typecheck and lint pass. All 279 unit/fixture tests pass with --maxWorkers=2 --testTimeout=15000; default 5-second PDF fidelity tests timed out on this machine. Word physical printing remains manual.
+
+## Phase 19: Single-page UX refinement (US1/US2/US3)
+
+- [X] T163 [US1] Add stage jump navigation/focus, output summary and busy status in src/ui/App.tsx; stable anchors in existing step components per FR-035/a. Preserve privacy notice, warnings, phone guard and state. Keyboard regression verifies focused headings, unchanged stored preferences, retained subgroup/template choices and successful document download.
+- [X] T164 [US2] Refine src/styles.css and existing gallery/filter controls for compact previews, selected/focus/disabled states, tables and light/dark contrast. Extend tests/e2e/template-gallery.spec.ts for navigation, state retention, accessibility and desktop/tablet screenshots per SC-019; update README.md. Verified 2026-09-19: 47 browser tests pass, five existing font-subsetting skips unchanged; lint/build/typecheck pass. Light/dark 1440px and 768px screenshots visually reviewed; axe, keyboard focus, privacy/storage and phone guard checks pass.
+
+## Phase 20: Compact rotation correction (US2)
+
+- [X] T166 [US2] Put Compact ten-up first in src/templates/index.ts per FR-014j; verify gallery order, default/invalid-ID fallback and saved-choice restoration in existing fixture, preferences and browser tests. Verified 2026-09-19: 37 focused unit/fixture tests and the browser order/default/restoration check pass; production build/typecheck pass, editor diagnostics clean.
+
+- [X] T165 [US2] Correct FR-014i compact content to counterclockwise 90-degree rotation in Word/PDF/preview; extend existing layout and starter tests, support fixed-height btLr cells with fit checks, document supported direction, and regenerate/visually inspect preview without changing the grid or other templates. Verified 2026-09-19: failing layout regression first, then 283 unit/fixture tests and 15 gallery/raster browser tests pass; build/typecheck and lint pass. Word cell properties and actual PDF rotation matrices checked; actual preview visually reviewed. Word physical printing remains manual.
+

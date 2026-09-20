@@ -30,8 +30,8 @@ export function FilterMembers({
   refusal,
 }: Props) {
   return (
-    <section>
-      <h2>5. Choose who and what to include</h2>
+    <section className="member-section">
+      <h2 id="members-stage" tabIndex={-1}>5. Choose who and what to include</h2>
 
       <fieldset>
         <legend>Member type</legend>
@@ -87,7 +87,7 @@ export function FilterMembers({
         ))}
       </fieldset>
 
-      <p>
+      <p className="member-count" role="status">
         {matched} of {total} members selected.
       </p>
       {refusal && <p role="alert">{refusal}</p>}

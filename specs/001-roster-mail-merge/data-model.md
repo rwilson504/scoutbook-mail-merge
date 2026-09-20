@@ -173,12 +173,12 @@ same item remain two Earned Items.
 
 ## MergeTemplate
 
-The Word document the leader uploaded. Read-only (FR-014). Always uploaded — a starter template
-becomes one only after the leader downloads and uploads it.
+The active built-in or uploaded Word document. Read-only (FR-014); selecting either replaces the
+previous active template. Uploaded bytes and filenames are session-only.
 
 | Field | Type | Notes |
 |---|---|---|
-| `startedFromStarterId` | `string \| null` | Set when the upload matches a shipped starter; display only |
+| `starterId` | `string \| null` | Registry ID for direct selection; null for uploads, never inferred from their contents |
 | `placeholders` | `Placeholder[]` | From `parseTags` (R5) |
 | `layout` | `'one-per-page' \| 'record-block'` | Detected, then stated to the leader (FR-013f) |
 | `recordBlockCapacity` | `number \| null` | Blocks per sheet, when `record-block` |
@@ -197,13 +197,15 @@ null }`. `kind` feeds the per-kind counts in FR-017b; `matchedFieldId === null` 
 
 ## StarterTemplate
 
-A Word document shipped in the build and offered for download. Never merged in place.
+A Word document shipped in the build, available for immediate use or optional download.
 
 | Field | Type | Notes |
 |---|---|---|
 | `id` | `string` | Referenced by `ReportType.templateIds` and by preferences |
 | `displayName` | `string` | |
 | `reportTypeIds` | `string[]` | Drives filtering (FR-014b) |
+| `peoplePerPage` | `number` | 4, 4, 2, or 1 for the Purchase Order gallery; letter overflow can continue |
+| `previewPath` | `string` | Same-origin PNG of a fictional sample merged page, also used for enlarged preview |
 
 **Validation**: a build-time check MUST assert every starter resolves all of its placeholders against
 its declared report types, and stays inside the supported PDF formatting set (FR-014c).
