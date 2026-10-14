@@ -216,6 +216,7 @@ fieldset label:has(input:focus-visible) { outline: 3px solid var(--focus); outli
   background: var(--surface);
   border-radius: 6px;
   padding: 0.75rem;
+  cursor: pointer;
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
@@ -228,7 +229,8 @@ fieldset label:has(input:focus-visible) { outline: 3px solid var(--focus); outli
 }
 .template-card p { margin: 0; font-size: 0.875rem; }
 .template-card > button:last-child { margin-top: auto; }
-.template-choice { font-weight: 600; display: flex; align-items: center; min-height: 2.75rem; cursor: pointer; overflow-wrap: anywhere; }
+.template-choice { font-weight: 600; display: flex; align-items: center; justify-content: flex-start; width: 100%; min-height: 2.75rem; cursor: pointer; overflow-wrap: anywhere; }
+.template-choice[aria-pressed='true'] { border-color: var(--accent); background: var(--selected); }
 .template-density { font-weight: 600; color: var(--accent); }
 .template-active { color: var(--accent); font-weight: 600; overflow-wrap: anywhere; }
 .template-thumbnail {

@@ -22,6 +22,10 @@ Compact ten-up appears first and is selected by default unless you have a valid 
 3. Preview and select a built-in template for immediate use, or upload a Word template of your own.
 4. Filter to the members you want, pick your columns, and produce the output.
 
+Merged downloads are named from the recognized report and selected template, such as
+`advancement-item-purchase-order-simple-four-up.docx`. Word, PDF, and ZIP downloads from the same
+run share that descriptive base. Files inside a per-member ZIP keep their member-specific names.
+
 The workflow stays on one page. Use the Report, Review, Members, Templates, and Output shortcuts
 to revisit available stages without losing your selections. Keyboard users can skip directly to
 the report; each shortcut focuses its destination heading. The output section summarizes your
@@ -64,11 +68,19 @@ change the record model, the output formats, or any existing report type.
 
 Select a template and produce Word, PDF, or both without downloading or uploading a template file.
 Each preview shows fictional sample data from the actual template and can be enlarged. Previews
-never use your loaded report. Download Word is optional, for customization and re-uploading.
+never use your loaded report. Click anywhere in a template card to select it except Preview and
+Download Word, which keep their own actions. Each card starts with a Select button. Tab reaches every
+template's Select, Preview, and Download Word controls in order; press Enter or Space on Select to
+choose that template, even when another template is already selected. In an open preview, Tab and
+Shift+Tab remain on its available controls;
+close it with its Close preview button, the Escape key, or a click outside the dialog. Download Word
+is optional, for customization and re-uploading.
 Your last selected built-in is remembered when browser storage is available; uploaded files are not.
 
-Card heights are fixed so cut lines remain aligned. For unusually long award lists, use the roomy
-cards or the letter, and review any content-fit warnings before printing.
+Card heights are fixed so cut lines remain aligned. Built-in templates start award text at 12pt
+(9pt for Compact ten-up) and reduce it per member only when needed, stopping at 8pt (7pt for
+Compact). For lists that still cannot fit at that minimum, use the roomy cards or the letter and
+review the content-fit warning before printing. Uploaded templates keep their authored font sizes.
 
 Compact cards measure 3.75 by 1.95 inches on portrait US Letter paper. Award text is 7pt to keep
 the cards small. When customizing that template in Word, retain its table accessibility title
@@ -135,10 +147,10 @@ pagination; inspect the downloaded DOCX in Word before relying on physical cut l
 This repo is also a case study in [Spec Kit](https://github.com/github/spec-kit). Every requirement
 goes through the spec before it reaches code, and each task cites the requirement it satisfies.
 
-Artifacts live in `specs/001-roster-mail-merge/` — `spec.md` (numbered `FR-` requirements and `SC-`
-success criteria), `plan.md`, `research.md` (numbered decisions with their rationale), and `tasks.md`.
-Project principles are in `.specify/memory/constitution.md`; the Copilot skills are in
-`.github/skills/`.
+Artifacts live under `specs/` in numbered feature directories — each includes `spec.md` (numbered
+`FR-` requirements and `SC-` success criteria), `plan.md`, `research.md` (decisions with their
+rationale), and `tasks.md`. Project principles are in `.specify/memory/constitution.md`; the Copilot
+skills are in `.github/skills/`.
 
 | Skill | Purpose |
 | --- | --- |

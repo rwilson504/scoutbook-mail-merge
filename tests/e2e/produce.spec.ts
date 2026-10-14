@@ -1,7 +1,8 @@
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
+import { unzipSync } from 'fflate';
 import { findStarter } from '../../src/templates/index.js';
 import { FIXTURE_PATH } from './helpers.js';
 
@@ -16,7 +17,9 @@ test('explains the optional spreadsheet and can skip it (T160, FR-012a)', async 
   await expect(page.getByRole('heading', { name: /Check the template/ })).toBeVisible();
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: /Download merged output/ }).click();
-  expect((await download).suggestedFilename()).toBe('merged.docx');
+  expect((await download).suggestedFilename()).toBe(
+    'advancement-item-purchase-order-compact-ten-up.docx',
+  );
 });
 
 test.beforeAll(() => {
@@ -51,7 +54,9 @@ test('produces a PDF from an uploaded template (US3, FR-016)', async ({ page }) 
   const download = page.waitForEvent('download', { timeout: 60_000 });
   await page.getByRole('button', { name: /Download merged output/ }).click();
 
-  expect((await download).suggestedFilename()).toBe('merged.pdf');
+  expect((await download).suggestedFilename()).toBe(
+    'advancement-item-purchase-order-award-cards.pdf',
+  );
   expect(blocked).toEqual([]);
 });
 
@@ -65,5 +70,27 @@ test('produces a Word document from the same template', async ({ page }) => {
   const download = page.waitForEvent('download', { timeout: 60_000 });
   await page.getByRole('button', { name: /Download merged output/ }).click();
 
-  expect((await download).suggestedFilename()).toBe('merged.docx');
+  expect((await download).suggestedFilename()).toBe(
+    'advancement-item-purchase-order-award-cards.docx',
+  );
+});
+
+test('names a combined Word and PDF archive and both entries consistently (FR-011)', async ({
+  page,
+}) => {
+  await page.goto('.');
+  await page.setInputFiles('input[type="file"]', FIXTURE_PATH);
+  await page.locator('input[type="file"]').nth(1).setInputFiles(STARTER);
+  await expect(page.getByRole('heading', { name: /Check the template/ })).toBeVisible();
+  await page.getByRole('radio', { name: 'Both', exact: true }).check();
+
+  const download = page.waitForEvent('download', { timeout: 60_000 });
+  await page.getByRole('button', { name: /Download merged output/ }).click();
+  const archive = await download;
+  const base = 'advancement-item-purchase-order-award-cards';
+  expect(archive.suggestedFilename()).toBe(`${base}.zip`);
+  expect(Object.keys(unzipSync(readFileSync((await archive.path())!))).sort()).toEqual([
+    `${base}.docx`,
+    `${base}.pdf`,
+  ]);
 });

@@ -10,6 +10,14 @@ import { toBlobLike } from './inspect-template.js';
 
 export const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
+interface CombinedMergeOptions {
+  readonly awardFontSizesPt?: readonly number[];
+}
+
+interface SingleMergeOptions {
+  readonly awardFontSizePt?: number;
+}
+
 /**
  * A record block fills successive blocks with successive members, so several cards land on one
  * sheet (FR-013c). Surplus blocks on the final sheet are left empty because the loop simply
@@ -18,9 +26,12 @@ export const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordproc
 export async function mergeCombined(
   inspection: TemplateInspection,
   members: readonly MemberRecord[],
+  options: CombinedMergeOptions = {},
 ): Promise<Uint8Array> {
   if (inspection.layout === 'one-per-page' && members.length > 0) {
-    const files = await Promise.all(members.map((member) => mergeOne(inspection, member)));
+    const files = await Promise.all(members.map((member, index) =>
+      mergeOne(inspection, member, { awardFontSizePt: options.awardFontSizesPt?.[index] }),
+    ));
     const entries = unzipSync(files[0]!);
     const root = parseXml(strFromU8(entries['word/document.xml']!));
     const body = firstNamed(root, 'w:body')!;
@@ -48,7 +59,8 @@ export async function mergeCombined(
   };
 
   const result = await handler.process(toBlobLike(inspection.bytes), data as TemplateData);
-  return makeDeterministic(packCompactCards(new Uint8Array(result)));
+  const sized = applyAdaptiveAwardFontSizes(new Uint8Array(result), options.awardFontSizesPt);
+  return makeDeterministic(packCompactCards(sized));
 }
 
 function packCompactCards(bytes: Uint8Array): Uint8Array {
@@ -107,6 +119,7 @@ function serializeXml(node: XmlNode): string {
 export async function mergeOne(
   inspection: TemplateInspection,
   member: MemberRecord,
+  options: SingleMergeOptions = {},
 ): Promise<Uint8Array> {
   const handler = new TemplateHandler();
   const scoped = memberData(member, inspection.memberTagNames, inspection.itemTagNames);
@@ -116,5 +129,57 @@ export async function mergeOne(
     inspection.layout === 'record-block' ? { ...scoped, [RECORD_BLOCK_TAG]: [scoped] } : scoped;
 
   const result = await handler.process(toBlobLike(inspection.bytes), data as TemplateData);
-  return makeDeterministic(packCompactCards(new Uint8Array(result)));
+  const sizes = options.awardFontSizePt === undefined ? undefined : [options.awardFontSizePt];
+  return makeDeterministic(packCompactCards(applyAdaptiveAwardFontSizes(new Uint8Array(result), sizes)));
+}
+
+function applyAdaptiveAwardFontSizes(
+  bytes: Uint8Array,
+  sizes: readonly number[] | undefined,
+): Uint8Array {
+  if (!sizes || sizes.length === 0) return bytes;
+  const entries = unzipSync(bytes);
+  const document = entries['word/document.xml'];
+  if (!document) return bytes;
+  const root = parseXml(strFromU8(document));
+  const isAdaptiveRun = (node: XmlNode): boolean =>
+    isElement(node) && node.name === 'w:r' &&
+    at(node, 'w:rPr', 'w:rStyle')?.attrs['w:val']?.startsWith('ScoutbookAdaptiveAward') === true;
+  const containsAdaptiveRun = (node: XmlNode): boolean =>
+    isAdaptiveRun(node) || (isElement(node) && node.children.some(containsAdaptiveRun));
+  const resize = (node: XmlNode, sizePt: number): XmlNode => {
+    if (!isElement(node)) return node;
+    if (!isAdaptiveRun(node)) return { ...node, children: node.children.map((child) => resize(child, sizePt)) };
+    const halfPoints = String(sizePt * 2);
+    return {
+      ...node,
+      children: node.children.map((child) => {
+        if (!isElement(child) || child.name !== 'w:rPr') return child;
+        const hasSize = child.children.some((property) => isElement(property) && property.name === 'w:sz');
+        return {
+          ...child,
+          children: hasSize
+            ? child.children.map((property) =>
+              isElement(property) && property.name === 'w:sz'
+                ? { ...property, attrs: { ...property.attrs, 'w:val': halfPoints } }
+                : property)
+            : [...child.children, parseXml(`<w:sz w:val="${halfPoints}"/>`)],
+        };
+      }),
+    };
+  };
+  let nextSize = 0;
+  const transformRows = (node: XmlNode): XmlNode => {
+    if (!isElement(node)) return node;
+    if (node.name === 'w:tr' && containsAdaptiveRun(node)) {
+      const size = sizes[Math.min(nextSize, sizes.length - 1)]!;
+      nextSize += 1;
+      return resize(node, size);
+    }
+    return { ...node, children: node.children.map(transformRows) };
+  };
+  let transformed = transformRows(root);
+  if (nextSize === 0 && containsAdaptiveRun(transformed)) transformed = resize(transformed, sizes[0]!);
+  entries['word/document.xml'] = strToU8(serializeXml(transformed));
+  return zipSync(entries);
 }

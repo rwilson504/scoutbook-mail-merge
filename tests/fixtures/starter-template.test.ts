@@ -7,7 +7,8 @@ import { strFromU8, unzipSync } from 'fflate';
 import { STARTER_TEMPLATES, findStarter, startersForReportType } from '../../src/templates/index.js';
 import { inspectTemplate } from '../../src/adapters/docx/inspect-template.js';
 import { mergeCombined, mergeOne } from '../../src/adapters/docx/merge-docx.js';
-import { childrenNamed, firstNamed, parseXml, textOf } from '../../src/core/ooxml/xml.js';
+import { resolveAdaptiveAwardFontSizes } from '../../src/adapters/docx/adaptive-award-fonts.js';
+import { at, childrenNamed, firstNamed, isElement, parseXml, textOf, type XmlNode } from '../../src/core/ooxml/xml.js';
 import { findIncompleteRecords } from '../../src/core/summary/incomplete.js';
 import { runSample } from '../helpers.js';
 
@@ -20,7 +21,73 @@ function docText(bytes: Uint8Array): string {
     .trim();
 }
 
+function adaptiveFontSizes(bytes: Uint8Array): number[] {
+  const sizes: number[] = [];
+  const visit = (node: XmlNode): void => {
+    if (!isElement(node)) return;
+    const style = node.name === 'w:r' ? at(node, 'w:rPr', 'w:rStyle')?.attrs['w:val'] : undefined;
+    if (style?.startsWith('ScoutbookAdaptiveAward')) {
+      const halfPoints = Number(at(node, 'w:rPr', 'w:sz')?.attrs['w:val']);
+      if (Number.isFinite(halfPoints)) sizes.push(halfPoints / 2);
+    }
+    node.children.forEach(visit);
+  };
+  visit(parseXml(strFromU8(unzipSync(bytes)['word/document.xml']!)));
+  return sizes;
+}
+
 describe('starter templates', () => {
+  it('exposes and applies the adaptive award size profiles (FR-001 through FR-007)', async () => {
+    const member = { ...runSample().members[0]!, items: runSample().members[0]!.items.slice(0, 1) };
+    const fontOptions = {
+      carlito: async (style: Parameters<typeof fontFileName>[0]) =>
+        new Uint8Array(await readFile(new URL(`../../src/fonts/${fontFileName(style)}`, import.meta.url))),
+    };
+    for (const starter of STARTER_TEMPLATES) {
+      const inspection = await inspectTemplate(starter.build());
+      const expected = starter.id === 'purchase-order-compact'
+        ? [9, 8, 7]
+        : [12, 11, 10, 9, 8];
+      expect(inspection.adaptiveAwardFontSizesPt).toEqual(expected);
+      expect(await resolveAdaptiveAwardFontSizes(inspection, [member], fontOptions)).toEqual([expected[0]]);
+
+      const merged = await mergeOne(inspection, member, { awardFontSizePt: expected.at(-1)! });
+      const sizes = adaptiveFontSizes(merged);
+      expect(sizes.length, starter.id).toBeGreaterThan(0);
+      expect(new Set(sizes)).toEqual(new Set([expected.at(-1)!]));
+    }
+  });
+
+  it('shrinks dense compact awards to the readability floor and still reports overflow (FR-003 through FR-008)', async () => {
+    const inspection = await inspectTemplate(findStarter('purchase-order-compact')!.build());
+    const source = runSample().members[0]!;
+    const oversized = {
+      ...source,
+      items: Array.from({ length: 40 }, (_, index) => ({
+        ...source.items[0]!,
+        name: `Unusually long award label number ${index + 1}`,
+      })),
+    };
+
+    const fontOptions = {
+      carlito: async (style: Parameters<typeof fontFileName>[0]) =>
+        new Uint8Array(await readFile(new URL(`../../src/fonts/${fontFileName(style)}`, import.meta.url))),
+    };
+    const short = { ...source, items: source.items.slice(0, 1) };
+    const decisions = await resolveAdaptiveAwardFontSizes(
+      inspection,
+      [short, oversized],
+      fontOptions,
+    );
+    expect(decisions).toEqual([9, 7]);
+    const combined = await mergeCombined(inspection, [short, oversized], {
+      awardFontSizesPt: decisions,
+    });
+    expect(new Set(adaptiveFontSizes(combined))).toEqual(new Set([9, 7]));
+    const merged = await mergeOne(inspection, oversized, { awardFontSizePt: 7 });
+    expect((await docxToPdf(merged)).clipped).toBe(true);
+  });
+
   it('packs compact cards across two columns, preserves order and leaves an odd cell blank (T161, SC-018)', async () => {
     const starter = findStarter('purchase-order-compact')!;
     expect(starter).toBeDefined();

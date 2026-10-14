@@ -42,7 +42,7 @@ test.describe('no report data leaves the device (FR-022, FR-025, SC-007)', () =>
     });
 
     await page.goto('.');
-    expect(await runToPdf(page)).toBe('merged.pdf');
+    expect(await runToPdf(page)).toBe('advancement-item-purchase-order-award-cards.pdf');
     expect(foreign).toEqual([]);
   });
 });

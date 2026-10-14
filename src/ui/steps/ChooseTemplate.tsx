@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { startersForReportType, type StarterTemplate } from '../../templates/index.js';
 
 interface Props {
@@ -15,6 +15,44 @@ export function ChooseTemplate({ reportTypeId, templateName, starterId, onStarte
   const pendingUpload = useRef(0);
   const [preview, setPreview] = useState<StarterTemplate | null>(null);
   const [uploadError, setUploadError] = useState(false);
+
+  const selectStarter = useCallback((id: string) => {
+    if (id === starterId) return;
+    pendingUpload.current += 1;
+    setUploadError(false);
+    onStarter(id);
+  }, [onStarter, starterId]);
+
+  const selectFromCard = useCallback((event: MouseEvent<HTMLDivElement>, id: string) => {
+    if (
+      event.target instanceof Element &&
+      event.target.closest('button, a, input, select, textarea, label')
+    ) {
+      return;
+    }
+    selectStarter(id);
+  }, [selectStarter]);
+
+  const keepDialogFocus = useCallback((event: KeyboardEvent<HTMLDialogElement>) => {
+    if (event.key !== 'Tab') return;
+
+    const controls = Array.from(
+      event.currentTarget.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      ),
+    ).filter((control) => !control.hidden);
+    const first = controls[0];
+    const last = controls.at(-1);
+    if (!first || !last) return;
+
+    if (controls.length === 1 || (event.shiftKey && document.activeElement === first)) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }, []);
 
   const download = useCallback((id: string) => {
     const starter = starters.find((s) => s.id === id);
@@ -53,20 +91,17 @@ export function ChooseTemplate({ reportTypeId, templateName, starterId, onStarte
         <fieldset className="template-gallery">
           <legend>Built-in templates</legend>
             {starters.map((starter) => (
-              <div className="template-card" key={starter.id} data-selected={starterId === starter.id}>
+              <div className="template-card" key={starter.id} data-selected={starterId === starter.id}
+                onClick={(event) => selectFromCard(event, starter.id)}>
+                <button className="template-choice" type="button"
+                  aria-pressed={starterId === starter.id}
+                  onClick={() => selectStarter(starter.id)}>
+                  {starter.displayName}
+                </button>
                 <button className="template-thumbnail" type="button" aria-label={`Preview ${starter.displayName}`}
                   onClick={() => { setPreview(starter); dialog.current?.showModal(); }}>
                   <TemplatePreview starter={starter} />
                 </button>
-                <label className="template-choice">
-                  <input type="radio" name="starter" checked={starterId === starter.id}
-                    onChange={() => {
-                      pendingUpload.current += 1;
-                      setUploadError(false);
-                      onStarter(starter.id);
-                    }} />
-                  {starter.displayName}
-                </label>
                 <p className="template-density">{starter.peoplePerPage} {starter.peoplePerPage === 1 ? 'person' : 'people'} per page</p>
                 <p>{starter.description}</p>
                 <button type="button" aria-label={`Download ${starter.displayName} Word template`} onClick={() => download(starter.id)}>
@@ -95,7 +130,11 @@ export function ChooseTemplate({ reportTypeId, templateName, starterId, onStarte
       </label>
       {uploadError && <p role="alert">That template could not be read. Select the file again.</p>}
       {templateName && <p className="template-active" role="status">Using {templateName}.</p>}
-      <dialog className="template-dialog" ref={dialog} aria-labelledby="template-preview-title">
+      <dialog className="template-dialog" ref={dialog} aria-labelledby="template-preview-title"
+        onKeyDown={keepDialogFocus}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) event.currentTarget.close();
+        }}>
         <div className="template-dialog-heading">
           <h3 id="template-preview-title">{preview?.displayName} - sample preview</h3>
           <button type="button" onClick={() => dialog.current?.close()}>Close preview</button>

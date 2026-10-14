@@ -1,7 +1,7 @@
 import type { MemberRecord } from '../core/model/member-record.js';
 import type { LayoutWarning } from '../core/ooxml/layout/types.js';
 import type { TemplateInspection } from '../adapters/docx/inspect-template.js';
-import { memberFilenames } from '../core/summary/filenames.js';
+import { memberFilenames, mergedOutputBase } from '../core/summary/filenames.js';
 
 export const DOCX_MIME =
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
@@ -15,6 +15,11 @@ export interface OutputFile {
   readonly name: string;
   readonly bytes: Uint8Array;
   readonly mime: string;
+}
+
+export interface OutputNamingContext {
+  readonly reportTypeName: string;
+  readonly templateName: string;
 }
 
 /**
@@ -83,9 +88,14 @@ export async function findUnfitMembers(
   members: readonly MemberRecord[],
 ): Promise<UnfitMembers> {
   const { mergeOne } = await import('../adapters/docx/merge-docx.js');
+  const { resolveAdaptiveAwardFontSizes } =
+    await import('../adapters/docx/adaptive-award-fonts.js');
   const { findUnfitDocuments } = await import('../adapters/pdf/docx-to-pdf.js');
 
-  const documents = await Promise.all(members.map((member) => mergeOne(inspection, member)));
+  const awardFontSizesPt = await resolveAdaptiveAwardFontSizes(inspection, members);
+  const documents = await Promise.all(members.map((member, index) =>
+    mergeOne(inspection, member, { awardFontSizePt: awardFontSizesPt?.[index] }),
+  ));
   const fit = await findUnfitDocuments(documents);
 
   return {
@@ -99,33 +109,38 @@ export async function produceOutput(
   members: readonly MemberRecord[],
   format: OutputFormat,
   granularity: Granularity,
+  naming: OutputNamingContext,
 ): Promise<OutputFile> {
   const wantsWord = format === 'word' || format === 'both';
   const wantsPdf = format === 'pdf' || format === 'both';
+  const baseName = mergedOutputBase(naming.reportTypeName, naming.templateName);
 
   const { mergeCombined, mergeOne } = await import('../adapters/docx/merge-docx.js');
+  const { resolveAdaptiveAwardFontSizes } =
+    await import('../adapters/docx/adaptive-award-fonts.js');
   const toPdf = wantsPdf ? (await import('../adapters/pdf/docx-to-pdf.js')).docxToPdf : undefined;
+  const awardFontSizesPt = await resolveAdaptiveAwardFontSizes(inspection, members);
 
   if (granularity === 'combined' && format !== 'both') {
-    const docx = await mergeCombined(inspection, members);
+    const docx = await mergeCombined(inspection, members, { awardFontSizesPt });
 
     return wantsPdf
-      ? { name: 'merged.pdf', bytes: (await toPdf!(docx)).bytes, mime: PDF_MIME }
-      : { name: 'merged.docx', bytes: docx, mime: DOCX_MIME };
+      ? { name: `${baseName}.pdf`, bytes: (await toPdf!(docx)).bytes, mime: PDF_MIME }
+      : { name: `${baseName}.docx`, bytes: docx, mime: DOCX_MIME };
   }
 
   const files: OutputFile[] = [];
 
   if (granularity === 'combined') {
-    const docx = await mergeCombined(inspection, members);
-    files.push({ name: 'merged.docx', bytes: docx, mime: DOCX_MIME });
-    files.push({ name: 'merged.pdf', bytes: (await toPdf!(docx)).bytes, mime: PDF_MIME });
+    const docx = await mergeCombined(inspection, members, { awardFontSizesPt });
+    files.push({ name: `${baseName}.docx`, bytes: docx, mime: DOCX_MIME });
+    files.push({ name: `${baseName}.pdf`, bytes: (await toPdf!(docx)).bytes, mime: PDF_MIME });
   } else {
     const docxNames = memberFilenames(members, 'docx');
     const pdfNames = memberFilenames(members, 'pdf');
 
     for (const [index, member] of members.entries()) {
-      const docx = await mergeOne(inspection, member);
+      const docx = await mergeOne(inspection, member, { awardFontSizePt: awardFontSizesPt?.[index] });
       if (wantsWord) files.push({ name: docxNames[index]!, bytes: docx, mime: DOCX_MIME });
       if (wantsPdf) {
         files.push({ name: pdfNames[index]!, bytes: (await toPdf!(docx)).bytes, mime: PDF_MIME });
@@ -136,7 +151,7 @@ export async function produceOutput(
   const { buildArchive } = await import('../adapters/archive/zip.js');
 
   return {
-    name: 'merged-documents.zip',
+    name: `${baseName}.zip`,
     bytes: buildArchive(files.map(({ name, bytes }) => ({ name, bytes }))),
     mime: ZIP_MIME,
   };

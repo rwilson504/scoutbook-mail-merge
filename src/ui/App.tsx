@@ -292,12 +292,17 @@ export function App() {
     setBusy(true);
 
     try {
-      const file = await produceOutput(inspection, outcome.members, format, granularity);
+      const reportTypeName =
+        findReportType(result.summary.identification.reportTypeId ?? '')?.displayName ?? 'Report';
+      const file = await produceOutput(inspection, outcome.members, format, granularity, {
+        reportTypeName,
+        templateName: template?.name ?? 'Template',
+      });
       download(file.bytes, file.name, file.mime);
     } finally {
       setBusy(false);
     }
-  }, [result, inspection, outcome, granularity, format]);
+  }, [result, inspection, outcome, granularity, format, template]);
 
   const identification = result?.summary.identification;
   const isUnknown = identification?.status === 'unknown';

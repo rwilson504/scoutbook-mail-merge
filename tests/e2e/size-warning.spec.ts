@@ -1,7 +1,8 @@
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
+import { unzipSync } from 'fflate';
 import { findStarter } from '../../src/templates/index.js';
 import { FIXTURE_PATH } from './helpers.js';
 
@@ -86,7 +87,13 @@ test.describe('a costly per-member PDF run is flagged first (FR-015c)', () => {
 
     const download = page.waitForEvent('download', { timeout: 60_000 });
     await produce.click();
-    expect((await download).suggestedFilename()).toBe('merged-documents.zip');
+    const archive = await download;
+    expect(archive.suggestedFilename()).toBe(
+      'advancement-item-purchase-order-award-cards.zip',
+    );
+    const entries = Object.keys(unzipSync(readFileSync((await archive.path())!)));
+    expect(entries).toHaveLength(MEMBERS);
+    expect(entries).toContain('surname0-scout0.docx');
   });
 
   test('stays out of the way for a roster small enough not to matter', async ({ page }) => {

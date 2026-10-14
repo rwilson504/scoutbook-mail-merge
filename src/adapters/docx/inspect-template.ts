@@ -1,4 +1,5 @@
 import { TemplateHandler } from 'easy-template-x';
+import { strFromU8, unzipSync } from 'fflate';
 import {
   isItemListTag,
   isRecordBlockTag,
@@ -17,6 +18,7 @@ export interface TemplateInspection {
   itemTagNames: string[];
   unmatchedPlaceholders: string[];
   placeholderCounts: { mergeField: number; textToken: number };
+  adaptiveAwardFontSizesPt?: readonly number[];
 }
 
 /**
@@ -25,6 +27,7 @@ export interface TemplateInspection {
  */
 export async function inspectTemplate(templateBytes: Uint8Array): Promise<TemplateInspection> {
   const normalized = normalizeTemplate(templateBytes);
+  const documentXml = strFromU8(unzipSync(normalized.bytes)['word/document.xml']!);
   const handler = new TemplateHandler();
   const tags = await handler.parseTags(toBlobLike(normalized.bytes));
 
@@ -54,6 +57,12 @@ export async function inspectTemplate(templateBytes: Uint8Array): Promise<Templa
     unmatchedPlaceholders.push(name);
   }
 
+  const adaptiveAwardFontSizesPt = documentXml.includes('ScoutbookAdaptiveAwardCompact')
+    ? [9, 8, 7]
+    : documentXml.includes('ScoutbookAdaptiveAwardStandard')
+      ? [12, 11, 10, 9, 8]
+      : undefined;
+
   return {
     bytes: normalized.bytes,
     layout,
@@ -65,6 +74,7 @@ export async function inspectTemplate(templateBytes: Uint8Array): Promise<Templa
       mergeField: normalized.mergeFieldCount,
       textToken: Math.max(0, countPlaceholders(names) - normalized.mergeFieldCount),
     },
+    ...(adaptiveAwardFontSizesPt === undefined ? {} : { adaptiveAwardFontSizesPt }),
   };
 }
 

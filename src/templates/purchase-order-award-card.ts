@@ -22,7 +22,8 @@ function para(content: string, properties = ''): string {
 
 const NAME_STYLE = '<w:rPr><w:b/><w:sz w:val="32"/></w:rPr>';
 const DEN_STYLE = '<w:rPr><w:i/><w:sz w:val="22"/><w:color w:val="555555"/></w:rPr>';
-const ITEM_STYLE = '<w:rPr><w:sz w:val="22"/></w:rPr>';
+const ITEM_STYLE =
+  '<w:rPr><w:rStyle w:val="ScoutbookAdaptiveAwardStandard"/><w:sz w:val="24"/></w:rPr>';
 const HEADING_STYLE = '<w:rPr><w:b/><w:sz w:val="20"/><w:color w:val="555555"/></w:rPr>';
 
 /** Cards are cut from a shared sheet, so item lines run tight against each other. */
@@ -90,18 +91,24 @@ ${cell(
 
 export const AWARD_CARD_BODY = cardBody();
 export const CELEBRATION_CARD_BODY = cardBody(CARD_HEIGHT, true);
-export const ROOMY_CARD_BODY = cardBody('<w:trPr><w:trHeight w:val="7200" w:hRule="exact"/></w:trPr>');
+export const ROOMY_CARD_BODY = cardBody('<w:trPr><w:trHeight w:val="7080" w:hRule="exact"/></w:trPr>');
 export const COMPACT_CARD_BODY = `<w:tbl>
 <w:tblPr><w:tblW w:w="10800" w:type="dxa"/><w:tblLayout w:type="fixed"/>${BORDER}<w:tblCaption w:val="scoutbook-compact-two-column-v1"/></w:tblPr>
 <w:tblGrid><w:gridCol w:w="5400"/><w:gridCol w:w="5400"/></w:tblGrid>
 <w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="2808" w:hRule="exact"/></w:trPr>
-${cell(5400, para(letterRun('{#members}{FirstName} {LastName}', 22, true), TIGHT) + para(letterRun('{Den}', 16), TIGHT) + para(letterRun('{#items}{label}', 14) + lineRun('{/items}', '<w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial"/><w:sz w:val="14"/></w:rPr>'), TIGHT), undefined, true)}
+${cell(5400, para(letterRun('{#members}{FirstName} {LastName}', 22, true), TIGHT) + para(letterRun('{Den}', 16), TIGHT) + para(adaptiveLetterRun('{#items}{label}', 18, 'Compact') + lineRun('{/items}', adaptiveRunProperties(18, 'Compact')), TIGHT), undefined, true)}
 ${cell(5400, para(letterRun('{/members}', 2), CLOSER))}
 </w:tr></w:tbl>
 ${para(letterRun('', 2), CLOSER)}
 <w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="720" w:right="720" w:bottom="720" w:left="720"/></w:sectPr>`;
 function letterRun(text: string, size = 22, bold = false, color = '222222'): string {
   return run(text, `<w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial"/><w:sz w:val="${size}"/>${bold ? '<w:b/>' : ''}<w:color w:val="${color}"/></w:rPr>`);
+}
+function adaptiveRunProperties(size: number, profile = 'Standard'): string {
+  return `<w:rPr><w:rStyle w:val="ScoutbookAdaptiveAward${profile}"/><w:rFonts w:ascii="Arial" w:hAnsi="Arial"/><w:sz w:val="${size}"/></w:rPr>`;
+}
+function adaptiveLetterRun(text: string, size: number, profile = 'Standard'): string {
+  return run(text, adaptiveRunProperties(size, profile));
 }
 const LETTER_SPACING = '<w:pPr><w:spacing w:before="0" w:after="240"/></w:pPr>';
 export const RECOGNITION_LETTER_BODY =
@@ -110,6 +117,6 @@ export const RECOGNITION_LETTER_BODY =
   para(letterRun('{Den}', 22, false, '555555'), LETTER_SPACING) +
   para(letterRun('Congratulations on the awards you have earned. Your effort and commitment deserve recognition.'), LETTER_SPACING) +
   para(letterRun('Your achievements', 22, true)) +
-  para(letterRun('{#items}{label}') + '<w:r><w:rPr><w:rFonts w:ascii="Arial"/></w:rPr><w:br/><w:t>{/items}</w:t></w:r>', LETTER_SPACING) +
+  para(adaptiveLetterRun('{#items}{label}', 24) + `<w:r>${adaptiveRunProperties(24)}<w:br/><w:t>{/items}</w:t></w:r>`, LETTER_SPACING) +
   para(letterRun('Keep exploring, learning, and doing your best.')) +
   '<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1080" w:right="1080" w:bottom="1080" w:left="1080"/></w:sectPr>';
