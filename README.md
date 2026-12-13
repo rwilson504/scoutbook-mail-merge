@@ -167,8 +167,9 @@ skills are in `.github/skills/`.
 
 Sample CSV exports go in `samples/` and **must be de-identified** — no real scout or parent
 names, addresses, phone numbers, emails, or BSA member IDs.
-`samples/purchase-order.sample.csv` is a real export with names replaced and nothing else altered,
-so it keeps the shapes a real report actually produces.
+`samples/purchase-order.sample.csv` is modeled on a real export. Names are replaced and every earned
+date is shifted by the same number of days, so it keeps the shapes a real report actually produces
+without the real calendar.
 
 Generated output (`*.xlsx`, `*.docx`, `*.pdf`, `*.zip`) is git-ignored by extension, so a real merge
 run cannot be committed by accident.

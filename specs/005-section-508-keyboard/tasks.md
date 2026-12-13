@@ -26,9 +26,9 @@
 
 ## Phase 6: Reusable Section 508 Skill
 
-- [X] T010 Create reusable skill guidance in `D:\rwilson504\agent-plugins-personal\src\skills\app-section-508-review\SKILL.md`
-- [X] T011 Register the private general-app accessibility plugin in `D:\rwilson504\agent-plugins-personal\plugins.yml`
-- [X] T012 Build, lint, parser-check, commit, push, and report status for `D:\rwilson504\agent-plugins-personal`
+- [X] T010 Create reusable skill guidance in `<agent-plugins-personal>/src/skills/app-section-508-review/SKILL.md`
+- [X] T011 Register the private general-app accessibility plugin in `<agent-plugins-personal>/plugins.yml`
+- [X] T012 Build, lint, parser-check, commit, push, and report status for `<agent-plugins-personal>`
 
 ## Phase 7: Validation
 
