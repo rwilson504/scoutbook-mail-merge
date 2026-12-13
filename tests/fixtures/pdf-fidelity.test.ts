@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { findStarter } from '../../src/templates/index.js';
 import { inspectTemplate } from '../../src/adapters/docx/inspect-template.js';
 import { mergeCombined, mergeOne } from '../../src/adapters/docx/merge-docx.js';
+import { resolveAdaptiveAwardFontSizes } from '../../src/adapters/docx/adaptive-award-fonts.js';
 import { docxToPdf, findUnfitDocuments } from '../../src/adapters/pdf/docx-to-pdf.js';
 import { fontFileName } from '../../src/adapters/pdf/load-fonts.js';
 import type { FontStyle } from '../../src/core/ooxml/font-map.js';
@@ -107,14 +108,17 @@ describe('the award card holds one exact height (T123, FR-014c-i)', () => {
   it('fits the item counts a real report produces, so clipping is the exception', async () => {
     const { members } = runSample();
     const inspection = await inspectTemplate(findStarter('purchase-order-award-card')!.build());
+    const awardFontSizesPt = await resolveAdaptiveAwardFontSizes(inspection, members, { carlito });
     const documents = await Promise.all(
-      members.map((member) => mergeOne(inspection, member)),
+      members.map((member, index) =>
+        mergeOne(inspection, member, { awardFontSizePt: awardFontSizesPt?.[index] }),
+      ),
     );
     const fit = await findUnfitDocuments(documents, { carlito });
     const affected = members.filter((_, index) => fit[index]!.clipped);
     const overlapping = members.filter((_, index) => fit[index]!.overlapped);
 
-    // Measured, not assumed: at 2.5in the busiest sample scout still fits.
+    // Measured, not assumed: with adaptive sizing (FR-003) the busiest sample scout still fits.
     expect(affected).toEqual([]);
     expect(overlapping).toEqual([]);
     expect(members.length).toBe(42);
