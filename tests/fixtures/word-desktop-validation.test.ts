@@ -9,7 +9,7 @@ import { STARTER_TEMPLATES } from '../../src/templates/index.js';
 import { runSample } from '../helpers.js';
 
 describe('desktop Word validation artifacts', () => {
-  const output = process.env['WORD_VALIDATION_OUTPUT'];
+  const output = process.env['WORD_VALIDATION_OUTPUT'] ?? '';
   const exportArtifacts = output ? it : it.skip;
 
   exportArtifacts('exports de-identified adaptive DOCX and browser PDF pairs', async () => {
